@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "goal-management",
+    "name": "Goal Management",
     "slug": "goal-management",
     "version": "2.0.0",
     "orientation": "portrait",
@@ -35,7 +35,8 @@
             "imageWidth": 200
           }
         }
-      ]
+      ],
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true,
