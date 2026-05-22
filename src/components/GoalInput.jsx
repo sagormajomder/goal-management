@@ -25,7 +25,7 @@ function GoalInput({ onAddGoal, isModalVisible, onCloseModal }) {
       <View style={styles.inputContainer}>
         <Image
           style={styles.image}
-          source={require('../assets/Images/goal.png')}
+          source={require('./../../assets/images/goal.png')}
         />
         <TextInput
           style={styles.textInput}

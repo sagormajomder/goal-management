@@ -1,0 +1,89 @@
+import React from 'react';
+import { Tabs } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { Theme } from '../../components/Theme';
+
+export default function TabLayout() {
+  return (
+    <Tabs
+      screenOptions={{
+        tabBarActiveTintColor: Theme.colors.secondaryGlow,
+        tabBarInactiveTintColor: Theme.colors.textMuted,
+        tabBarShowLabel: true,
+        headerShown: true,
+        headerStyle: {
+          backgroundColor: Theme.colors.background,
+          borderBottomWidth: 1,
+          borderBottomColor: Theme.colors.border,
+          shadowColor: 'transparent', // Remove border shadow on iOS
+          elevation: 0, // Remove border shadow on Android
+        },
+        headerTitleStyle: {
+          color: Theme.colors.text,
+          fontSize: Theme.fonts.size.xl,
+          fontWeight: Theme.fonts.weight.bold,
+        },
+        headerTitleAlign: 'left',
+        tabBarStyle: {
+          backgroundColor: Theme.colors.card,
+          borderTopWidth: 1,
+          borderTopColor: Theme.colors.border,
+          height: 64,
+          paddingBottom: 10,
+          paddingTop: 8,
+          position: 'relative',
+        },
+        tabBarLabelStyle: {
+          fontSize: Theme.fonts.size.xs,
+          fontWeight: Theme.fonts.weight.medium,
+        }
+      }}
+    >
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Dashboard',
+          tabBarLabel: 'Home',
+          headerTitle: 'Dashboard',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? 'grid' : 'grid-outline'}
+              size={22}
+              color={color}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="add"
+        options={{
+          title: 'Create Goal',
+          tabBarLabel: 'Add Goal',
+          headerTitle: 'New Goal',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? 'add-circle' : 'add-circle-outline'}
+              size={24}
+              color={color}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="all"
+        options={{
+          title: 'My Goals',
+          tabBarLabel: 'All Goals',
+          headerTitle: 'All Goals',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? 'clipboard' : 'clipboard-outline'}
+              size={22}
+              color={color}
+            />
+          ),
+        }}
+      />
+    </Tabs>
+  );
+}
