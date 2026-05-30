@@ -1,31 +1,39 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import React from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  Pressable,
   Alert,
-  FlatList,
   Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { Theme } from '../../components/Theme';
-import { useGoals, Goal, Category } from '../../context/GoalContext';
+import { useGoals } from '../../context/GoalContext';
 
 export default function GoalDetailsScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
-  const { goals, categories, logRecurringCompletion, deleteRecurringCompletion } = useGoals();
+  const {
+    goals,
+    categories,
+    logRecurringCompletion,
+    deleteRecurringCompletion,
+  } = useGoals();
 
   // Find goal
-  const goal = goals.find((g) => g.id === id);
+  const goal = goals.find(g => g.id === id);
 
   if (!goal) {
     return (
       <View style={styles.errorContainer}>
-        <Ionicons name="alert-circle-outline" size={48} color={Theme.colors.danger} />
+        <Ionicons
+          name='alert-circle-outline'
+          size={48}
+          color={Theme.colors.danger}
+        />
         <Text style={styles.errorText}>Goal not found</Text>
         <Pressable onPress={() => router.back()} style={styles.backButton}>
           <Text style={styles.backButtonText}>Go Back</Text>
@@ -35,7 +43,7 @@ export default function GoalDetailsScreen() {
   }
 
   // Find category
-  const category = categories.find((c) => c.id === goal.category) || {
+  const category = categories.find(c => c.id === goal.category) || {
     id: 'unknown',
     label: 'Other',
     icon: 'ellipsis-horizontal-outline',
@@ -50,19 +58,19 @@ export default function GoalDetailsScreen() {
   const oneDayMs = 24 * 60 * 60 * 1000;
 
   // 1. Weekly Completions (Last 7 Days)
-  const weeklyCount = completedDates.filter((dateStr) => {
+  const weeklyCount = completedDates.filter(dateStr => {
     const d = new Date(dateStr);
     return now.getTime() - d.getTime() <= 7 * oneDayMs;
   }).length;
 
   // 2. Monthly Completions (Last 30 Days)
-  const monthlyCount = completedDates.filter((dateStr) => {
+  const monthlyCount = completedDates.filter(dateStr => {
     const d = new Date(dateStr);
     return now.getTime() - d.getTime() <= 30 * oneDayMs;
   }).length;
 
   // 3. Yearly Completions (Last 365 Days)
-  const yearlyCount = completedDates.filter((dateStr) => {
+  const yearlyCount = completedDates.filter(dateStr => {
     const d = new Date(dateStr);
     return now.getTime() - d.getTime() <= 365 * oneDayMs;
   }).length;
@@ -70,11 +78,14 @@ export default function GoalDetailsScreen() {
   const totalCompletions = completedDates.length;
 
   // Formatted Creation Date
-  const createdDateFormatted = new Date(goal.createdAt).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
+  const createdDateFormatted = new Date(goal.createdAt).toLocaleDateString(
+    undefined,
+    {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    },
+  );
 
   const handleLogCompletion = async () => {
     try {
@@ -110,51 +121,83 @@ export default function GoalDetailsScreen() {
             }
           },
         },
-      ]
+      ],
     );
   };
 
   // Sort history newest to oldest for presentation
   const sortedHistory = [...completedDates]
     .map((dateStr, originalIndex) => ({ dateStr, originalIndex }))
-    .sort((a, b) => new Date(b.dateStr).getTime() - new Date(a.dateStr).getTime());
+    .sort(
+      (a, b) => new Date(b.dateStr).getTime() - new Date(a.dateStr).getTime(),
+    );
 
   return (
     <View style={styles.container}>
       {/* Custom Navigation Bar */}
       <View style={styles.navBar}>
-        <Pressable 
+        <Pressable
           onPress={() => router.back()}
-          style={({ pressed }) => [styles.backArrow, pressed && { opacity: 0.7 }]}
-        >
-          <Ionicons name="chevron-back" size={24} color={Theme.colors.text} />
+          style={({ pressed }) => [
+            styles.backArrow,
+            pressed && { opacity: 0.7 },
+          ]}>
+          <Ionicons name='chevron-back' size={24} color={Theme.colors.text} />
           <Text style={styles.navBackText}>Back</Text>
         </Pressable>
-        <Text style={styles.navTitle} numberOfLines={1}>Goal Details</Text>
+        <Text style={styles.navTitle} numberOfLines={1}>
+          Goal Details
+        </Text>
         <View style={{ width: 60 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContainer}
+        showsVerticalScrollIndicator={false}>
         {/* Core Metadata Info Card */}
         <View style={styles.infoCard}>
           <View style={styles.cardHeader}>
-            <View style={[styles.categoryBadge, { backgroundColor: `${category.color}15`, borderColor: category.color }]}>
-              <Ionicons name={category.icon as any} size={14} color={category.color} />
-              <Text style={[styles.categoryBadgeText, { color: category.color }]}>
+            <View
+              style={[
+                styles.categoryBadge,
+                {
+                  backgroundColor: `${category.color}15`,
+                  borderColor: category.color,
+                },
+              ]}>
+              <Ionicons
+                name={category.icon as any}
+                size={14}
+                color={category.color}
+              />
+              <Text
+                style={[styles.categoryBadgeText, { color: category.color }]}>
                 {category.label}
               </Text>
             </View>
 
             <View style={styles.badgeRow}>
-              <View style={[styles.priorityBadge, { backgroundColor: `${priorityColor}15`, borderColor: priorityColor }]}>
-                <Text style={[styles.priorityBadgeText, { color: priorityColor }]}>
+              <View
+                style={[
+                  styles.priorityBadge,
+                  {
+                    backgroundColor: `${priorityColor}15`,
+                    borderColor: priorityColor,
+                  },
+                ]}>
+                <Text
+                  style={[styles.priorityBadgeText, { color: priorityColor }]}>
                   {goal.priority.toUpperCase()}
                 </Text>
               </View>
 
               {goal.isRecurring && (
                 <View style={styles.recurringBadge}>
-                  <Ionicons name="repeat" size={12} color={Theme.colors.secondaryGlow} />
+                  <Ionicons
+                    name='repeat'
+                    size={12}
+                    color={Theme.colors.secondaryGlow}
+                  />
                   <Text style={styles.recurringBadgeText}>RECURRING</Text>
                 </View>
               )}
@@ -162,7 +205,7 @@ export default function GoalDetailsScreen() {
           </View>
 
           <Text style={styles.goalTitle}>{goal.title}</Text>
-          
+
           {goal.description ? (
             <Text style={styles.goalDesc}>{goal.description}</Text>
           ) : (
@@ -178,7 +221,7 @@ export default function GoalDetailsScreen() {
 
         {/* Analytics Section */}
         <Text style={styles.sectionTitle}>Completions Analytics</Text>
-        
+
         <View style={styles.statsGrid}>
           {/* Total Box */}
           <View style={[styles.statBox, styles.statBoxTotal]}>
@@ -215,15 +258,14 @@ export default function GoalDetailsScreen() {
         </View>
 
         {/* Action Button: Log Completion (Only for recurring, or general logging) */}
-        {goal.isRecurring && (
+        {goal.isRecurring && !goal.completed && (
           <Pressable
             onPress={handleLogCompletion}
             style={({ pressed }) => [
               styles.logButton,
               pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
-            ]}
-          >
-            <Ionicons name="checkmark-done" size={20} color="#000" />
+            ]}>
+            <Ionicons name='checkmark-done' size={20} color='#000' />
             <Text style={styles.logButtonText}>Log Another Completion</Text>
           </Pressable>
         )}
@@ -246,13 +288,13 @@ export default function GoalDetailsScreen() {
               });
 
               return (
-                <View 
-                  key={index} 
+                <View
+                  key={index}
                   style={[
-                    styles.historyItem, 
-                    index === sortedHistory.length - 1 && styles.historyItemLast
-                  ]}
-                >
+                    styles.historyItem,
+                    index === sortedHistory.length - 1 &&
+                      styles.historyItemLast,
+                  ]}>
                   <View style={styles.historyLeft}>
                     <View style={styles.historyDot} />
                     <View>
@@ -262,21 +304,32 @@ export default function GoalDetailsScreen() {
                   </View>
 
                   <Pressable
-                    onPress={() => handleDeleteLog(item.originalIndex, item.dateStr)}
+                    onPress={() =>
+                      handleDeleteLog(item.originalIndex, item.dateStr)
+                    }
                     style={({ pressed }) => [
                       styles.historyDeleteButton,
                       pressed && { opacity: 0.5 },
-                    ]}
-                  >
-                    <Ionicons name="trash-outline" size={16} color={Theme.colors.danger} />
+                    ]}>
+                    <Ionicons
+                      name='trash-outline'
+                      size={16}
+                      color={Theme.colors.danger}
+                    />
                   </Pressable>
                 </View>
               );
             })
           ) : (
             <View style={styles.emptyHistory}>
-              <Ionicons name="calendar-outline" size={32} color={Theme.colors.textMuted} />
-              <Text style={styles.emptyHistoryText}>No completions recorded yet.</Text>
+              <Ionicons
+                name='calendar-outline'
+                size={32}
+                color={Theme.colors.textMuted}
+              />
+              <Text style={styles.emptyHistoryText}>
+                No completions recorded yet.
+              </Text>
             </View>
           )}
         </View>

@@ -1,19 +1,18 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  TextInput,
-  Pressable,
-  FlatList,
   Alert,
-  Keyboard,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { Theme } from '../../components/Theme';
-import { useGoals, Goal } from '../../context/GoalContext';
 import { GoalEditModal } from '../../components/GoalEditModal';
+import { Theme } from '../../components/Theme';
+import { Goal, useGoals } from '../../context/GoalContext';
 
 type FilterType = 'all' | 'pending' | 'completed';
 type SortType = 'newest' | 'priority';
@@ -21,11 +20,11 @@ type SortType = 'newest' | 'priority';
 export default function AllGoalsScreen() {
   const { goals, toggleComplete, deleteGoal, categories } = useGoals();
   const router = useRouter();
-  
+
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterType>('all');
   const [sortBy, setSortBy] = useState<SortType>('newest');
-  
+
   // Edit modal state
   const [selectedGoal, setSelectedGoal] = useState<Goal | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
@@ -37,12 +36,12 @@ export default function AllGoalsScreen() {
       `Are you sure you want to permanently delete "${title}"?`,
       [
         { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'Delete', 
+        {
+          text: 'Delete',
           style: 'destructive',
-          onPress: async () => await deleteGoal(id)
-        }
-      ]
+          onPress: async () => await deleteGoal(id),
+        },
+      ],
     );
   };
 
@@ -56,10 +55,10 @@ export default function AllGoalsScreen() {
   const processedGoals = goals
     .filter(goal => {
       // 1. Search Query filter
-      const matchesSearch = 
-        goal.title.toLowerCase().includes(search.toLowerCase()) || 
+      const matchesSearch =
+        goal.title.toLowerCase().includes(search.toLowerCase()) ||
         goal.description.toLowerCase().includes(search.toLowerCase());
-      
+
       // 2. Status filter
       if (filter === 'completed') return matchesSearch && goal.completed;
       if (filter === 'pending') return matchesSearch && !goal.completed;
@@ -68,7 +67,9 @@ export default function AllGoalsScreen() {
     .sort((a, b) => {
       // 3. Sorting
       if (sortBy === 'newest') {
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        return (
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
       } else {
         // Priority high > medium > low
         const priorityWeight = { high: 3, medium: 2, low: 1 };
@@ -79,46 +80,76 @@ export default function AllGoalsScreen() {
   // Render Goal Card
   const renderGoalItem = ({ item }: { item: Goal }) => {
     const priorityColor = Theme.colors.priority[item.priority];
-    const cat = categories.find(c => c.id === item.category) || categories[0] || { label: 'Personal', icon: 'person-outline', color: '#a855f7' };
+    const cat = categories.find(c => c.id === item.category) ||
+      categories[0] || {
+        label: 'Personal',
+        icon: 'person-outline',
+        color: '#a855f7',
+      };
     const categoryColor = cat.color;
     const categoryIcon = cat.icon;
     const categoryLabel = cat.label;
 
     return (
-      <View style={[styles.goalCard, item.completed && styles.goalCardCompleted]}>
+      <View
+        style={[styles.goalCard, item.completed && styles.goalCardCompleted]}>
         {/* Toggle Circle */}
-        <Pressable 
+        <Pressable
           onPress={() => toggleComplete(item.id)}
           style={({ pressed }) => [
             styles.toggleCircle,
-            item.completed && { borderColor: Theme.colors.success, backgroundColor: `${Theme.colors.success}15` },
-            pressed && { opacity: 0.7 }
-          ]}
-        >
+            item.completed && {
+              borderColor: Theme.colors.success,
+              backgroundColor: `${Theme.colors.success}15`,
+            },
+            pressed && { opacity: 0.7 },
+          ]}>
           {item.completed && (
-            <Ionicons name="checkmark" size={16} color={Theme.colors.success} />
+            <Ionicons name='checkmark' size={16} color={Theme.colors.success} />
           )}
         </Pressable>
 
         {/* Content Section */}
-        <Pressable 
+        <Pressable
           onPress={() => router.push(`/goal/${item.id}` as any)}
-          style={styles.cardContent}
-        >
+          style={styles.cardContent}>
           <View style={styles.cardHeader}>
-            <Text style={[styles.goalTitle, item.completed && styles.goalTitleCompleted]}>
+            <Text
+              style={[
+                styles.goalTitle,
+                item.completed && styles.goalTitleCompleted,
+              ]}>
               {item.title}
             </Text>
             <View style={styles.badgesRow}>
               {item.isRecurring && (
-                <View style={[styles.recurringBadge, { backgroundColor: `${Theme.colors.secondaryGlow}15`, borderColor: Theme.colors.secondaryGlow }]}>
-                  <Text style={[styles.recurringBadgeText, { color: Theme.colors.secondaryGlow }]}>
+                <View
+                  style={[
+                    styles.recurringBadge,
+                    {
+                      backgroundColor: `${Theme.colors.secondaryGlow}15`,
+                      borderColor: Theme.colors.secondaryGlow,
+                    },
+                  ]}>
+                  <Text
+                    style={[
+                      styles.recurringBadgeText,
+                      { color: Theme.colors.secondaryGlow },
+                    ]}>
                     Recurring 🔄
                   </Text>
                 </View>
               )}
-              <View style={[styles.priorityBadge, { backgroundColor: `${priorityColor}15`, borderColor: priorityColor }]}>
-                <Text style={[styles.priorityBadgeText, { color: priorityColor }]}>
+              <View
+                style={[
+                  styles.priorityBadge,
+                  {
+                    backgroundColor: `${priorityColor}15`,
+                    borderColor: priorityColor,
+                  },
+                ]}>
+                <Text
+                  style={[styles.priorityBadgeText, { color: priorityColor }]}>
                   {item.priority}
                 </Text>
               </View>
@@ -126,7 +157,12 @@ export default function AllGoalsScreen() {
           </View>
 
           {item.description ? (
-            <Text style={[styles.goalDesc, item.completed && styles.goalDescCompleted]} numberOfLines={2}>
+            <Text
+              style={[
+                styles.goalDesc,
+                item.completed && styles.goalDescCompleted,
+              ]}
+              numberOfLines={2}>
               {item.description}
             </Text>
           ) : null}
@@ -134,39 +170,66 @@ export default function AllGoalsScreen() {
           {/* Footer details */}
           <View style={styles.cardFooter}>
             <View style={styles.categoryBadge}>
-              <Ionicons name={categoryIcon as any} size={12} color={categoryColor} />
-              <Text style={[styles.categoryBadgeText, { color: categoryColor }]}>
+              <Ionicons
+                name={categoryIcon as any}
+                size={12}
+                color={categoryColor}
+              />
+              <Text
+                style={[styles.categoryBadgeText, { color: categoryColor }]}>
                 {categoryLabel}
               </Text>
             </View>
 
-            {item.isRecurring && item.completedDates && item.completedDates.length > 0 && (
-              <Text style={styles.completionsCount}>
-                Done {item.completedDates.length}x
-              </Text>
-            )}
+            {item.isRecurring &&
+              item.completedDates &&
+              item.completedDates.length > 0 && (
+                <Text style={styles.completionsCount}>
+                  Done {item.completedDates.length}x
+                </Text>
+              )}
 
-            {item.completed && item.completedDates && item.completedDates.length > 0 && (
-              <Text style={styles.completedDate}>
-                Done: {new Date(item.completedDates[item.completedDates.length - 1]).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-              </Text>
-            )}
+            {item.completed &&
+              item.completedDates &&
+              item.completedDates.length > 0 && (
+                <Text style={styles.completedDate}>
+                  Done:{' '}
+                  {new Date(
+                    item.completedDates[item.completedDates.length - 1],
+                  ).toLocaleDateString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                  })}
+                </Text>
+              )}
           </View>
         </Pressable>
 
         {/* Action Panel */}
         <View style={styles.actionsContainer}>
-          <Pressable 
+          <Pressable
             onPress={() => handleEdit(item)}
-            style={({ pressed }) => [styles.actionButton, pressed && { opacity: 0.6 }]}
-          >
-            <Ionicons name="pencil-outline" size={18} color={Theme.colors.textSecondary} />
+            style={({ pressed }) => [
+              styles.actionButton,
+              pressed && { opacity: 0.6 },
+            ]}>
+            <Ionicons
+              name='pencil-outline'
+              size={18}
+              color={Theme.colors.textSecondary}
+            />
           </Pressable>
-          <Pressable 
+          <Pressable
             onPress={() => handleDelete(item.id, item.title)}
-            style={({ pressed }) => [styles.actionButton, pressed && { opacity: 0.6 }]}
-          >
-            <Ionicons name="trash-outline" size={18} color={Theme.colors.danger} />
+            style={({ pressed }) => [
+              styles.actionButton,
+              pressed && { opacity: 0.6 },
+            ]}>
+            <Ionicons
+              name='trash-outline'
+              size={18}
+              color={Theme.colors.danger}
+            />
           </Pressable>
         </View>
       </View>
@@ -178,17 +241,26 @@ export default function AllGoalsScreen() {
       {/* Search Input */}
       <View style={styles.searchSection}>
         <View style={styles.searchBar}>
-          <Ionicons name="search" size={20} color={Theme.colors.textMuted} style={styles.searchIcon} />
+          <Ionicons
+            name='search'
+            size={20}
+            color={Theme.colors.textMuted}
+            style={styles.searchIcon}
+          />
           <TextInput
             style={styles.searchInput}
             value={search}
             onChangeText={setSearch}
-            placeholder="Search goals..."
+            placeholder='Search goals...'
             placeholderTextColor={Theme.colors.textMuted}
           />
           {search ? (
             <Pressable onPress={() => setSearch('')} style={styles.clearIcon}>
-              <Ionicons name="close-circle" size={18} color={Theme.colors.textMuted} />
+              <Ionicons
+                name='close-circle'
+                size={18}
+                color={Theme.colors.textMuted}
+              />
             </Pressable>
           ) : null}
         </View>
@@ -196,18 +268,18 @@ export default function AllGoalsScreen() {
 
       {/* Filter Tabs */}
       <View style={styles.filterTabsRow}>
-        {(['all', 'pending', 'completed'] as FilterType[]).map((tab) => {
+        {(['all', 'pending', 'completed'] as FilterType[]).map(tab => {
           const isActive = filter === tab;
           return (
             <Pressable
               key={tab}
               onPress={() => setFilter(tab)}
-              style={[
-                styles.filterTab,
-                isActive && styles.filterTabActive,
-              ]}
-            >
-              <Text style={[styles.filterTabText, isActive && styles.filterTabTextActive]}>
+              style={[styles.filterTab, isActive && styles.filterTabActive]}>
+              <Text
+                style={[
+                  styles.filterTabText,
+                  isActive && styles.filterTabTextActive,
+                ]}>
                 {tab.charAt(0).toUpperCase() + tab.slice(1)}
               </Text>
             </Pressable>
@@ -218,11 +290,16 @@ export default function AllGoalsScreen() {
       {/* Sorting Control */}
       <View style={styles.sortContainer}>
         <Text style={styles.sortLabel}>Sort by:</Text>
-        <Pressable 
+        <Pressable
           onPress={() => setSortBy(sortBy === 'newest' ? 'priority' : 'newest')}
-          style={styles.sortButton}
-        >
-          <Ionicons name={sortBy === 'newest' ? 'calendar-outline' : 'trending-up-outline'} size={14} color={Theme.colors.secondaryGlow} />
+          style={styles.sortButton}>
+          <Ionicons
+            name={
+              sortBy === 'newest' ? 'calendar-outline' : 'trending-up-outline'
+            }
+            size={14}
+            color={Theme.colors.secondaryGlow}
+          />
           <Text style={styles.sortButtonText}>
             {sortBy === 'newest' ? 'Newest' : 'Priority'}
           </Text>
@@ -233,29 +310,32 @@ export default function AllGoalsScreen() {
       <FlatList
         data={processedGoals}
         renderItem={renderGoalItem}
-        keyExtractor={(item) => item.id}
+        keyExtractor={item => item.id}
         contentContainerStyle={styles.listContainer}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <View style={styles.emptyIconCircle}>
-              <Ionicons name="albums-outline" size={48} color={Theme.colors.textMuted} />
+              <Ionicons
+                name='albums-outline'
+                size={48}
+                color={Theme.colors.textMuted}
+              />
             </View>
             <Text style={styles.emptyTitle}>No Goals Found</Text>
             <Text style={styles.emptySubtitle}>
-              {search 
+              {search
                 ? 'Try revising your search keyword'
-                : filter !== 'all' 
+                : filter !== 'all'
                   ? `You have no ${filter} goals yet.`
                   : 'Start your productivity journey by adding your first goal!'}
             </Text>
             {filter === 'all' && !search && (
               <Pressable
                 onPress={() => router.push('/add' as any)}
-                style={styles.emptyAddButton}
-              >
+                style={styles.emptyAddButton}>
                 <Text style={styles.emptyAddButtonText}>Create Goal</Text>
-                <Ionicons name="add" size={16} color="#000" />
+                <Ionicons name='add' size={16} color='#000' />
               </Pressable>
             )}
           </View>
