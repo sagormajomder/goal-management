@@ -1,8 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,9 +10,35 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CategoryIcon } from '../../components/CategoryIcon';
+import { CompletionCalendar } from '../../components/CompletionCalendar';
 import { Theme } from '../../components/Theme';
 import { useGoals } from '../../context/GoalContext';
+import { useNotification } from '../../context/NotificationContext';
 import { ensureVisibleOnDark } from '../../utils/categoryAppearance';
+import {
+  formatMonthYear,
+  formatWeekRange,
+  getMonthKey,
+  getWeekKey,
+  getWeekStart,
+  parseValidDate,
+  toLocalDateKey,
+} from '../../utils/dateUtils';
+
+type LogViewMode = 'all' | 'week' | 'month';
+
+interface HistoryEntry {
+  dateStr: string;
+  originalIndex: number;
+  date: Date;
+}
+
+interface LogGroup {
+  key: string;
+  title: string;
+  subtitle?: string;
+  items: HistoryEntry[];
+}
 
 export default function GoalDetailsScreen() {
   const { id } = useLocalSearchParams();
@@ -22,12 +47,91 @@ export default function GoalDetailsScreen() {
   const {
     goals,
     categories,
-    logRecurringCompletion,
+    toggleComplete,
     deleteRecurringCompletion,
   } = useGoals();
+  const { showNotification } = useNotification();
+  const [logViewMode, setLogViewMode] = useState<LogViewMode>('all');
+  const [collapsedGroups, setCollapsedGroups] = useState<
+    Record<string, boolean>
+  >({});
 
   // Find goal
   const goal = goals.find(g => g.id === id);
+  const completedDates = useMemo(
+    () => goal?.completedDates ?? [],
+    [goal?.completedDates],
+  );
+
+  // Sort history newest to oldest for presentation (declared before early return to satisfy Rules of Hooks)
+  const sortedHistory = useMemo<HistoryEntry[]>(() => {
+    return completedDates
+      .map((dateStr, originalIndex) => ({
+        dateStr,
+        originalIndex,
+        date: parseValidDate(dateStr),
+      }))
+      .filter((item): item is HistoryEntry => item.date !== null)
+      .sort((a, b) => b.date.getTime() - a.date.getTime());
+  }, [completedDates]);
+
+  const groupedLogs = useMemo<LogGroup[]>(() => {
+    if (logViewMode === 'all') return [];
+
+    const now = new Date();
+    const currentWeekKey = getWeekKey(now);
+    const lastWeekDate = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() - 7,
+    );
+    const lastWeekKey = getWeekKey(lastWeekDate);
+    const currentMonthKey = getMonthKey(now.getFullYear(), now.getMonth());
+
+    const groupsMap = new Map<string, LogGroup>();
+
+    for (const entry of sortedHistory) {
+      if (logViewMode === 'week') {
+        const weekStart = getWeekStart(entry.date);
+        const key = getWeekKey(entry.date);
+        const existing = groupsMap.get(key);
+        if (existing) {
+          existing.items.push(entry);
+        } else {
+          const rangeText = formatWeekRange(weekStart);
+          const isCurrent = key === currentWeekKey;
+          const isLast = key === lastWeekKey;
+          groupsMap.set(key, {
+            key,
+            title: isCurrent
+              ? 'This Week'
+              : isLast
+                ? 'Last Week'
+                : rangeText,
+            subtitle: isCurrent || isLast ? rangeText : undefined,
+            items: [entry],
+          });
+        }
+      } else {
+        const year = entry.date.getFullYear();
+        const month = entry.date.getMonth();
+        const key = getMonthKey(year, month);
+        const existing = groupsMap.get(key);
+        if (existing) {
+          existing.items.push(entry);
+        } else {
+          groupsMap.set(key, {
+            key,
+            title: formatMonthYear(year, month),
+            subtitle: key === currentMonthKey ? 'Current Month' : undefined,
+            items: [entry],
+          });
+        }
+      }
+    }
+
+    return Array.from(groupsMap.values());
+  }, [sortedHistory, logViewMode]);
 
   if (!goal) {
     return (
@@ -56,7 +160,9 @@ export default function GoalDetailsScreen() {
   const visibleCategoryColor = ensureVisibleOnDark(category.color);
 
   const priorityColor = Theme.colors.priority[goal.priority];
-  const completedDates = goal.completedDates || [];
+  const hasRecurringView = Boolean(
+    goal.isRecurring || goal.hasRecurringHistory || completedDates.length > 1,
+  );
 
   // Statistics Calculations
   const now = new Date();
@@ -92,12 +198,16 @@ export default function GoalDetailsScreen() {
     },
   );
 
-  const handleLogCompletion = async () => {
+  const handleToggleComplete = async () => {
     try {
-      await logRecurringCompletion(goal.id);
+      await toggleComplete(goal.id);
     } catch (err) {
       console.error(err);
-      Alert.alert('Error', 'Failed to log completion.');
+      showNotification({
+        title: 'Error',
+        message: 'Failed to update goal status.',
+        variant: 'error',
+      });
     }
   };
 
@@ -109,10 +219,12 @@ export default function GoalDetailsScreen() {
       minute: '2-digit',
     });
 
-    Alert.alert(
-      'Remove Completion Log',
-      `Delete completion recorded on ${dateFormatted}?`,
-      [
+    showNotification({
+      title: 'Remove Completion Log',
+      message: `Delete completion recorded on ${dateFormatted}?`,
+      variant: 'danger',
+      icon: 'trash-outline',
+      actions: [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Remove',
@@ -122,20 +234,64 @@ export default function GoalDetailsScreen() {
               await deleteRecurringCompletion(goal.id, index);
             } catch (err) {
               console.error(err);
-              Alert.alert('Error', 'Failed to delete completion.');
+              showNotification({
+                title: 'Error',
+                message: 'Failed to delete completion.',
+                variant: 'error',
+              });
             }
           },
         },
       ],
-    );
+    });
   };
 
-  // Sort history newest to oldest for presentation
-  const sortedHistory = [...completedDates]
-    .map((dateStr, originalIndex) => ({ dateStr, originalIndex }))
-    .sort(
-      (a, b) => new Date(b.dateStr).getTime() - new Date(a.dateStr).getTime(),
+  const toggleGroupCollapsed = (groupKey: string) => {
+    setCollapsedGroups(prev => ({
+      ...prev,
+      [groupKey]: !prev[groupKey],
+    }));
+  };
+
+  const renderHistoryRow = (item: HistoryEntry, isLast: boolean) => {
+    const datePart = item.date.toLocaleDateString(undefined, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+    const timePart = item.date.toLocaleTimeString(undefined, {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+    return (
+      <View
+        key={`${item.originalIndex}-${item.dateStr}`}
+        style={[styles.historyItem, isLast && styles.historyItemLast]}>
+        <View style={styles.historyLeft}>
+          <View style={styles.historyDot} />
+          <View>
+            <Text style={styles.historyDate}>{datePart}</Text>
+            <Text style={styles.historyTime}>{timePart}</Text>
+          </View>
+        </View>
+
+        <Pressable
+          onPress={() => handleDeleteLog(item.originalIndex, item.dateStr)}
+          style={({ pressed }) => [
+            styles.historyDeleteButton,
+            pressed && { opacity: 0.5 },
+          ]}>
+          <Ionicons
+            name='trash-outline'
+            size={16}
+            color={Theme.colors.danger}
+          />
+        </Pressable>
+      </View>
     );
+  };
 
   return (
     <View style={styles.container}>
@@ -153,7 +309,20 @@ export default function GoalDetailsScreen() {
         <Text style={styles.navTitle} numberOfLines={1}>
           Goal Details
         </Text>
-        <View style={{ width: 60 }} />
+        <Pressable
+          onPress={() => router.push(`/goal/edit/${goal.id}` as any)}
+          hitSlop={8}
+          style={({ pressed }) => [
+            styles.navEditButton,
+            pressed && { opacity: 0.7 },
+          ]}>
+          <Ionicons
+            name='create-outline'
+            size={20}
+            color={Theme.colors.secondaryGlow}
+          />
+          <Text style={styles.navEditText}>Edit</Text>
+        </Pressable>
       </View>
 
       <ScrollView
@@ -228,120 +397,274 @@ export default function GoalDetailsScreen() {
           </Text>
         </View>
 
-        {/* Analytics Section */}
-        <Text style={styles.sectionTitle}>Completions Analytics</Text>
+        {/* Completion Status Card (Shown above analytics for all goals) */}
+        {(() => {
+          const todayKey = toLocalDateKey(now);
+          const todayEntry = sortedHistory.find(
+            item => toLocalDateKey(item.date) === todayKey,
+          );
 
-        <View style={styles.statsGrid}>
-          {/* Total Box */}
-          <View style={[styles.statBox, styles.statBoxTotal]}>
-            <Text style={styles.statBoxNumber}>{totalCompletions}</Text>
-            <Text style={styles.statBoxLabel}>All-Time Done</Text>
-          </View>
+          const statusTitle = goal.isRecurring
+            ? goal.completed
+              ? 'Completed Today'
+              : 'Pending Today'
+            : goal.completed
+              ? 'Completed'
+              : 'Pending';
 
-          {/* Segmented Counts */}
-          <View style={styles.segmentsColumn}>
-            <View style={styles.segmentCard}>
-              <Text style={styles.segmentLabel}>Last 7 Days (Week)</Text>
-              <View style={styles.segmentRight}>
-                <Text style={styles.segmentCount}>{weeklyCount}</Text>
-                <Text style={styles.segmentTimes}>times</Text>
-              </View>
-            </View>
+          const statusSubtitle = goal.isRecurring
+            ? goal.completed
+              ? todayEntry
+                ? `Completed today at ${todayEntry.date.toLocaleTimeString(
+                    undefined,
+                    {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    },
+                  )}`
+                : 'Completed for today.'
+              : 'Complete today to log it on your calendar and streak.'
+            : goal.completed
+              ? sortedHistory[0]
+                ? `Completed on ${sortedHistory[0].date.toLocaleString(
+                    undefined,
+                    {
+                      weekday: 'short',
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    },
+                  )}`
+                : 'This goal has been marked as completed.'
+              : hasRecurringView
+                ? 'Converted to a one-time goal. Mark it complete when done.'
+                : 'This is a one-time goal. Mark it complete when done.';
 
-            <View style={styles.segmentCard}>
-              <Text style={styles.segmentLabel}>Last 30 Days (Month)</Text>
-              <View style={styles.segmentRight}>
-                <Text style={styles.segmentCount}>{monthlyCount}</Text>
-                <Text style={styles.segmentTimes}>times</Text>
-              </View>
-            </View>
+          const buttonLabel = goal.isRecurring
+            ? goal.completed
+              ? 'Mark Pending Today'
+              : 'Complete Today'
+            : goal.completed
+              ? 'Mark as Pending'
+              : 'Mark as Completed';
 
-            <View style={styles.segmentCard}>
-              <Text style={styles.segmentLabel}>Last 365 Days (Year)</Text>
-              <View style={styles.segmentRight}>
-                <Text style={styles.segmentCount}>{yearlyCount}</Text>
-                <Text style={styles.segmentTimes}>times</Text>
-              </View>
-            </View>
-          </View>
-        </View>
-
-        {/* Action Button: Log Completion (Only for recurring, or general logging) */}
-        {goal.isRecurring && !goal.completed && (
-          <Pressable
-            onPress={handleLogCompletion}
-            style={({ pressed }) => [
-              styles.logButton,
-              pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
-            ]}>
-            <Ionicons name='checkmark-done' size={20} color='#000' />
-            <Text style={styles.logButtonText}>Log Another Completion</Text>
-          </Pressable>
-        )}
-
-        {/* History Log Section */}
-        <Text style={styles.sectionTitle}>Completion Logs</Text>
-        <View style={styles.historyCard}>
-          {sortedHistory.length > 0 ? (
-            sortedHistory.map((item, index) => {
-              const d = new Date(item.dateStr);
-              const datePart = d.toLocaleDateString(undefined, {
-                weekday: 'short',
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-              });
-              const timePart = d.toLocaleTimeString(undefined, {
-                hour: '2-digit',
-                minute: '2-digit',
-              });
-
-              return (
-                <View
-                  key={index}
-                  style={[
-                    styles.historyItem,
-                    index === sortedHistory.length - 1 &&
-                      styles.historyItemLast,
-                  ]}>
-                  <View style={styles.historyLeft}>
-                    <View style={styles.historyDot} />
-                    <View>
-                      <Text style={styles.historyDate}>{datePart}</Text>
-                      <Text style={styles.historyTime}>{timePart}</Text>
-                    </View>
-                  </View>
-
-                  <Pressable
-                    onPress={() =>
-                      handleDeleteLog(item.originalIndex, item.dateStr)
-                    }
-                    style={({ pressed }) => [
-                      styles.historyDeleteButton,
-                      pressed && { opacity: 0.5 },
+          return (
+            <>
+              <Text style={styles.sectionTitle}>Completion Status</Text>
+              <View style={styles.statusCard}>
+                <View style={styles.statusRow}>
+                  <View
+                    style={[
+                      styles.statusIconWrap,
+                      goal.completed
+                        ? styles.statusIconDone
+                        : styles.statusIconPending,
                     ]}>
                     <Ionicons
-                      name='trash-outline'
-                      size={16}
-                      color={Theme.colors.danger}
+                      name={
+                        goal.completed ? 'checkmark-circle' : 'time-outline'
+                      }
+                      size={24}
+                      color={
+                        goal.completed
+                          ? Theme.colors.successGlow
+                          : Theme.colors.warning
+                      }
                     />
-                  </Pressable>
+                  </View>
+
+                  <View style={styles.statusTextWrap}>
+                    <Text style={styles.statusTitle}>{statusTitle}</Text>
+                    <Text style={styles.statusSubtitle}>{statusSubtitle}</Text>
+                  </View>
                 </View>
-              );
-            })
-          ) : (
-            <View style={styles.emptyHistory}>
-              <Ionicons
-                name='calendar-outline'
-                size={32}
-                color={Theme.colors.textMuted}
-              />
-              <Text style={styles.emptyHistoryText}>
-                No completions recorded yet.
-              </Text>
+
+                <Pressable
+                  onPress={handleToggleComplete}
+                  style={({ pressed }) => [
+                    styles.statusActionButton,
+                    goal.completed
+                      ? styles.statusActionButtonUndo
+                      : styles.statusActionButtonComplete,
+                    pressed && { opacity: 0.85, transform: [{ scale: 0.99 }] },
+                  ]}>
+                  <Ionicons
+                    name={
+                      goal.completed
+                        ? 'arrow-undo-outline'
+                        : 'checkmark-circle-outline'
+                    }
+                    size={18}
+                    color={goal.completed ? Theme.colors.textSecondary : '#000'}
+                  />
+                  <Text
+                    style={[
+                      styles.statusActionText,
+                      goal.completed && styles.statusActionTextUndo,
+                    ]}>
+                    {buttonLabel}
+                  </Text>
+                </Pressable>
+              </View>
+            </>
+          );
+        })()}
+
+        {hasRecurringView && (
+          <>
+            {/* Analytics Section */}
+            <Text style={styles.sectionTitle}>Completions Analytics</Text>
+
+            <View style={styles.statsGrid}>
+              {/* Total Box */}
+              <View style={[styles.statBox, styles.statBoxTotal]}>
+                <Text style={styles.statBoxNumber}>{totalCompletions}</Text>
+                <Text style={styles.statBoxLabel}>All-Time Done</Text>
+              </View>
+
+              {/* Segmented Counts */}
+              <View style={styles.segmentsColumn}>
+                <View style={styles.segmentCard}>
+                  <Text style={styles.segmentLabel}>Last 7 Days (Week)</Text>
+                  <View style={styles.segmentRight}>
+                    <Text style={styles.segmentCount}>{weeklyCount}</Text>
+                    <Text style={styles.segmentTimes}>times</Text>
+                  </View>
+                </View>
+
+                <View style={styles.segmentCard}>
+                  <Text style={styles.segmentLabel}>Last 30 Days (Month)</Text>
+                  <View style={styles.segmentRight}>
+                    <Text style={styles.segmentCount}>{monthlyCount}</Text>
+                    <Text style={styles.segmentTimes}>times</Text>
+                  </View>
+                </View>
+
+                <View style={styles.segmentCard}>
+                  <Text style={styles.segmentLabel}>Last 365 Days (Year)</Text>
+                  <View style={styles.segmentRight}>
+                    <Text style={styles.segmentCount}>{yearlyCount}</Text>
+                    <Text style={styles.segmentTimes}>times</Text>
+                  </View>
+                </View>
+              </View>
             </View>
-          )}
-        </View>
+
+            {/* Completion Calendar (Single-goal monthly view) */}
+            <CompletionCalendar completedDates={completedDates} />
+
+            {/* History Log Section */}
+            <View style={styles.logsHeaderRow}>
+              <Text style={[styles.sectionTitle, styles.logsHeaderTitle]}>
+                Completion Logs
+              </Text>
+
+              <View style={styles.logModeSwitch}>
+                {(['all', 'week', 'month'] as LogViewMode[]).map(mode => {
+                  const active = logViewMode === mode;
+                  const label =
+                    mode === 'all' ? 'All' : mode === 'week' ? 'Week' : 'Month';
+                  return (
+                    <Pressable
+                      key={mode}
+                      onPress={() => setLogViewMode(mode)}
+                      style={({ pressed }) => [
+                        styles.logModePill,
+                        active && styles.logModePillActive,
+                        pressed && !active && { opacity: 0.75 },
+                      ]}>
+                      <Text
+                        style={[
+                          styles.logModeText,
+                          active && styles.logModeTextActive,
+                        ]}>
+                        {label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            {sortedHistory.length === 0 ? (
+              <View style={styles.historyCard}>
+                <View style={styles.emptyHistory}>
+                  <Ionicons
+                    name='calendar-outline'
+                    size={32}
+                    color={Theme.colors.textMuted}
+                  />
+                  <Text style={styles.emptyHistoryText}>
+                    No completions recorded yet.
+                  </Text>
+                </View>
+              </View>
+            ) : logViewMode === 'all' ? (
+              <View style={styles.historyCard}>
+                {sortedHistory.map((item, index) =>
+                  renderHistoryRow(item, index === sortedHistory.length - 1),
+                )}
+              </View>
+            ) : (
+              <View style={styles.groupedLogsContainer}>
+                {groupedLogs.map(group => {
+                  const stateKey = `${logViewMode}:${group.key}`;
+                  const isCollapsed = !!collapsedGroups[stateKey];
+                  const count = group.items.length;
+
+                  return (
+                    <View key={stateKey} style={styles.groupCard}>
+                      <Pressable
+                        onPress={() => toggleGroupCollapsed(stateKey)}
+                        style={({ pressed }) => [
+                          styles.groupHeader,
+                          isCollapsed && styles.groupHeaderCollapsed,
+                          pressed && { opacity: 0.8 },
+                        ]}>
+                        <View style={styles.groupTitleWrap}>
+                          <Text style={styles.groupTitle}>{group.title}</Text>
+                          {group.subtitle && (
+                            <Text style={styles.groupSubtitle}>
+                              {group.subtitle}
+                            </Text>
+                          )}
+                        </View>
+
+                        <View style={styles.groupRight}>
+                          <View style={styles.groupCountBadge}>
+                            <Text style={styles.groupCountText}>
+                              {count} {count === 1 ? 'log' : 'logs'}
+                            </Text>
+                          </View>
+                          <Ionicons
+                            name={
+                              isCollapsed ? 'chevron-forward' : 'chevron-down'
+                            }
+                            size={16}
+                            color={Theme.colors.textSecondary}
+                          />
+                        </View>
+                      </Pressable>
+
+                      {!isCollapsed && (
+                        <View style={styles.groupBody}>
+                          {group.items.map((item, idx) =>
+                            renderHistoryRow(
+                              item,
+                              idx === group.items.length - 1,
+                            ),
+                          )}
+                        </View>
+                      )}
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+          </>
+        )}
       </ScrollView>
     </View>
   );
@@ -404,6 +727,18 @@ const styles = StyleSheet.create({
     color: Theme.colors.text,
     textAlign: 'center',
     flex: 1,
+  },
+  navEditButton: {
+    width: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 4,
+  },
+  navEditText: {
+    color: Theme.colors.secondaryGlow,
+    fontSize: Theme.fonts.size.sm,
+    fontWeight: Theme.fonts.weight.semibold,
   },
   scrollContainer: {
     padding: 16,
@@ -568,22 +903,6 @@ const styles = StyleSheet.create({
     fontSize: 9,
     color: Theme.colors.textMuted,
   },
-  logButton: {
-    backgroundColor: Theme.colors.secondary,
-    borderRadius: Theme.radius.md,
-    paddingVertical: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginBottom: 28,
-    ...Theme.shadows.glowCyan,
-  },
-  logButtonText: {
-    color: '#000',
-    fontSize: Theme.fonts.size.md,
-    fontWeight: Theme.fonts.weight.bold,
-  },
   historyCard: {
     backgroundColor: Theme.colors.card,
     borderRadius: Theme.radius.md,
@@ -638,5 +957,172 @@ const styles = StyleSheet.create({
   emptyHistoryText: {
     fontSize: Theme.fonts.size.sm,
     color: Theme.colors.textMuted,
+  },
+  logsHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    marginBottom: 14,
+    gap: 12,
+  },
+  logsHeaderTitle: {
+    marginBottom: 0,
+  },
+  logModeSwitch: {
+    flexDirection: 'row',
+    backgroundColor: Theme.colors.card,
+    borderRadius: Theme.radius.md,
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    padding: 3,
+    gap: 2,
+  },
+  logModePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Theme.radius.sm,
+  },
+  logModePillActive: {
+    backgroundColor: Theme.colors.secondary,
+  },
+  logModeText: {
+    fontSize: Theme.fonts.size.xs,
+    fontWeight: Theme.fonts.weight.semibold,
+    color: Theme.colors.textSecondary,
+  },
+  logModeTextActive: {
+    color: '#000',
+    fontWeight: Theme.fonts.weight.bold,
+  },
+  groupedLogsContainer: {
+    gap: 12,
+    marginBottom: 24,
+  },
+  groupCard: {
+    backgroundColor: Theme.colors.card,
+    borderRadius: Theme.radius.md,
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    overflow: 'hidden',
+    ...Theme.shadows.subtle,
+  },
+  groupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: 'rgba(30, 41, 75, 0.35)',
+    borderBottomWidth: 1,
+    borderBottomColor: Theme.colors.border,
+  },
+  groupHeaderCollapsed: {
+    borderBottomWidth: 0,
+  },
+  groupTitleWrap: {
+    flex: 1,
+    marginRight: 8,
+  },
+  groupTitle: {
+    fontSize: Theme.fonts.size.sm,
+    fontWeight: Theme.fonts.weight.bold,
+    color: Theme.colors.text,
+  },
+  groupSubtitle: {
+    fontSize: 11,
+    color: Theme.colors.textMuted,
+    marginTop: 2,
+  },
+  groupRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  groupCountBadge: {
+    backgroundColor: 'rgba(6, 182, 212, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(34, 211, 238, 0.35)',
+    borderRadius: Theme.radius.round,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  groupCountText: {
+    fontSize: 11,
+    fontWeight: Theme.fonts.weight.bold,
+    color: Theme.colors.secondaryGlow,
+  },
+  groupBody: {
+    paddingHorizontal: 16,
+    paddingVertical: 2,
+  },
+  statusCard: {
+    backgroundColor: Theme.colors.card,
+    borderRadius: Theme.radius.lg,
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    padding: 18,
+    gap: 16,
+    marginBottom: 24,
+    ...Theme.shadows.subtle,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  statusIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: Theme.radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusIconDone: {
+    backgroundColor: 'rgba(16, 185, 129, 0.14)',
+    borderColor: 'rgba(52, 211, 153, 0.4)',
+  },
+  statusIconPending: {
+    backgroundColor: 'rgba(245, 158, 11, 0.14)',
+    borderColor: 'rgba(245, 158, 11, 0.35)',
+  },
+  statusTextWrap: {
+    flex: 1,
+  },
+  statusTitle: {
+    fontSize: Theme.fonts.size.md,
+    fontWeight: Theme.fonts.weight.bold,
+    color: Theme.colors.text,
+  },
+  statusSubtitle: {
+    fontSize: Theme.fonts.size.xs,
+    color: Theme.colors.textSecondary,
+    marginTop: 3,
+    lineHeight: 18,
+  },
+  statusActionButton: {
+    borderRadius: Theme.radius.md,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  statusActionButtonComplete: {
+    backgroundColor: Theme.colors.successGlow,
+  },
+  statusActionButtonUndo: {
+    backgroundColor: 'rgba(30, 41, 75, 0.5)',
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+  },
+  statusActionText: {
+    fontSize: Theme.fonts.size.sm,
+    fontWeight: Theme.fonts.weight.bold,
+    color: '#000',
+  },
+  statusActionTextUndo: {
+    color: Theme.colors.textSecondary,
   },
 });

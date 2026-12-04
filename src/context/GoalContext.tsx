@@ -24,6 +24,7 @@ export interface Goal {
   category: string; // ID of the Category
   createdAt: string;
   isRecurring: boolean;
+  hasRecurringHistory?: boolean;
   completedDates: string[]; // ISO timestamps of completions
 }
 
@@ -199,6 +200,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       category: categoryId,
       createdAt: new Date().toISOString(),
       isRecurring,
+      hasRecurringHistory: isRecurring,
       completedDates: []
     };
 
@@ -216,21 +218,23 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
   ) => {
     const updatedGoals = goals.map(goal => {
       if (goal.id === id) {
-        // If changing from standard to recurring or vice versa, handle cleanly
         const wasRecurring = goal.isRecurring;
         let completedDates = goal.completedDates || [];
-        
+        const hasRecurringHistory = Boolean(
+          goal.hasRecurringHistory ||
+            wasRecurring ||
+            isRecurring ||
+            completedDates.length > 1
+        );
+
         if (!wasRecurring && isRecurring) {
           // Converted standard to recurring: preserve existing completion timestamps
-          completedDates = goal.completed
-            ? completedDates.length > 0
-              ? completedDates
-              : [new Date().toISOString()]
-            : [];
-        } else if (wasRecurring && !isRecurring) {
-          // Converted recurring to standard: truncate history to standard single complete state
-          completedDates = goal.completed && completedDates.length > 0 ? [completedDates[completedDates.length - 1]] : [];
+          completedDates =
+            goal.completed && completedDates.length === 0
+              ? [new Date().toISOString()]
+              : completedDates;
         }
+        // When converting recurring -> standard, preserve full completedDates history
 
         const todayStr = getLocalDateString();
         const doneToday = isRecurring 
@@ -244,6 +248,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
           priority,
           category: categoryId,
           isRecurring,
+          hasRecurringHistory,
           completedDates,
           completed: doneToday
         };
@@ -277,8 +282,15 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
             completedDates = [...completedDates, new Date().toISOString()];
             nextCompleted = true;
           }
+        } else if (goal.hasRecurringHistory || completedDates.length > 1) {
+          // Converted back to standard from recurring: preserve past history
+          if (nextCompleted) {
+            completedDates = [...completedDates, new Date().toISOString()];
+          } else {
+            completedDates = completedDates.filter(d => getLocalDateString(d) !== todayStr);
+          }
         } else {
-          // Standard goals
+          // Pure standard goals
           completedDates = nextCompleted ? [new Date().toISOString()] : [];
         }
 
@@ -321,10 +333,19 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const updatedGoals = goals.map(goal => {
       if (goal.id === id) {
-        const completedDates = (goal.completedDates || []).filter((_, idx) => idx !== completionIndex);
-        const doneToday = goal.isRecurring 
+        const prevDates = goal.completedDates || [];
+        const deletedItem = prevDates[completionIndex];
+        const deletedWasToday = deletedItem
+          ? getLocalDateString(deletedItem) === todayStr
+          : false;
+        const completedDates = prevDates.filter((_, idx) => idx !== completionIndex);
+        const doneToday = goal.isRecurring
           ? completedDates.some(d => getLocalDateString(d) === todayStr)
-          : completedDates.length > 0;
+          : goal.hasRecurringHistory
+            ? deletedWasToday
+              ? completedDates.some(d => getLocalDateString(d) === todayStr)
+              : goal.completed
+            : completedDates.length > 0;
 
         return {
           ...goal,

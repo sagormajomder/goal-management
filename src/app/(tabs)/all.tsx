@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
-  Alert,
   FlatList,
   Pressable,
   StyleSheet,
@@ -11,9 +10,9 @@ import {
   View,
 } from 'react-native';
 import { CategoryIcon } from '../../components/CategoryIcon';
-import { GoalEditModal } from '../../components/GoalEditModal';
 import { Theme } from '../../components/Theme';
 import { Goal, useGoals } from '../../context/GoalContext';
+import { useNotification } from '../../context/NotificationContext';
 import { ensureVisibleOnDark } from '../../utils/categoryAppearance';
 
 type FilterType = 'all' | 'pending' | 'completed';
@@ -21,36 +20,42 @@ type SortType = 'newest' | 'priority';
 
 export default function AllGoalsScreen() {
   const { goals, toggleComplete, deleteGoal, categories } = useGoals();
+  const { showNotification, showToast } = useNotification();
   const router = useRouter();
 
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterType>('all');
   const [sortBy, setSortBy] = useState<SortType>('newest');
 
-  // Edit modal state
-  const [selectedGoal, setSelectedGoal] = useState<Goal | null>(null);
-  const [modalVisible, setModalVisible] = useState(false);
-
   // Handle deletions
   const handleDelete = (id: string, title: string) => {
-    Alert.alert(
-      'Delete Goal',
-      `Are you sure you want to permanently delete "${title}"?`,
-      [
+    showNotification({
+      title: 'Delete Goal',
+      message: `Are you sure you want to permanently delete "${title}"?`,
+      variant: 'danger',
+      icon: 'trash-outline',
+      actions: [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: async () => await deleteGoal(id),
+          onPress: async () => {
+            await deleteGoal(id);
+            showToast({
+              title: 'Goal Deleted',
+              message: `"${title}" was removed.`,
+              variant: 'info',
+              icon: 'trash-outline',
+            });
+          },
         },
       ],
-    );
+    });
   };
 
-  // Open edit modal
+  // Navigate to static edit goal screen
   const handleEdit = (goal: Goal) => {
-    setSelectedGoal(goal);
-    setModalVisible(true);
+    router.push(`/goal/edit/${goal.id}` as any);
   };
 
   // Filter & Sort goals
@@ -93,6 +98,10 @@ export default function AllGoalsScreen() {
     const categoryIcon = cat.icon;
     const categoryIconType = cat.iconType;
     const categoryLabel = cat.label;
+    const singleLineTitle = item.title.replace(/\s+/g, ' ').trim();
+    const singleLineDesc = item.description
+      ? item.description.replace(/\s+/g, ' ').trim()
+      : '';
 
     return (
       <View
@@ -114,127 +123,143 @@ export default function AllGoalsScreen() {
         </Pressable>
 
         {/* Content Section */}
-        <Pressable
-          onPress={() => router.push(`/goal/${item.id}` as any)}
-          style={styles.cardContent}>
+        <View style={styles.cardContent}>
           <View style={styles.cardHeader}>
-            <Text
-              style={[
-                styles.goalTitle,
-                item.completed && styles.goalTitleCompleted,
-              ]}>
-              {item.title}
-            </Text>
-            <View style={styles.badgesRow}>
-              {item.isRecurring && (
+            <Pressable
+              onPress={() => router.push(`/goal/${item.id}` as any)}
+              style={styles.titlePressable}>
+              <Text
+                style={[
+                  styles.goalTitle,
+                  item.completed && styles.goalTitleCompleted,
+                ]}
+                numberOfLines={1}
+                ellipsizeMode='tail'>
+                {singleLineTitle}
+              </Text>
+            </Pressable>
+
+            {/* Action Panel */}
+            <View style={styles.actionsContainer}>
+              <Pressable
+                onPress={() => handleEdit(item)}
+                hitSlop={6}
+                style={({ pressed }) => [
+                  styles.actionButton,
+                  pressed && { opacity: 0.6 },
+                ]}>
+                <Ionicons
+                  name='pencil-outline'
+                  size={18}
+                  color={Theme.colors.textSecondary}
+                />
+              </Pressable>
+              <Pressable
+                onPress={() => handleDelete(item.id, item.title)}
+                hitSlop={6}
+                style={({ pressed }) => [
+                  styles.actionButton,
+                  pressed && { opacity: 0.6 },
+                ]}>
+                <Ionicons
+                  name='trash-outline'
+                  size={18}
+                  color={Theme.colors.danger}
+                />
+              </Pressable>
+            </View>
+          </View>
+
+          <Pressable
+            onPress={() => router.push(`/goal/${item.id}` as any)}
+            style={styles.cardBodyPressable}>
+            {singleLineDesc ? (
+              <Text
+                style={[
+                  styles.goalDesc,
+                  item.completed && styles.goalDescCompleted,
+                ]}
+                numberOfLines={1}
+                ellipsizeMode='tail'>
+                {singleLineDesc}
+              </Text>
+            ) : null}
+
+            {/* Footer details */}
+            <View style={styles.cardFooter}>
+              <View style={styles.footerLeft}>
+                <View style={styles.categoryBadge}>
+                  <CategoryIcon
+                    icon={categoryIcon}
+                    iconType={categoryIconType}
+                    size={12}
+                    color={categoryColor}
+                  />
+                  <Text
+                    style={[styles.categoryBadgeText, { color: categoryColor }]}
+                    numberOfLines={1}>
+                    {categoryLabel}
+                  </Text>
+                </View>
+
                 <View
                   style={[
-                    styles.recurringBadge,
+                    styles.priorityBadge,
                     {
-                      backgroundColor: `${Theme.colors.secondaryGlow}15`,
-                      borderColor: Theme.colors.secondaryGlow,
+                      backgroundColor: `${priorityColor}15`,
+                      borderColor: priorityColor,
                     },
                   ]}>
                   <Text
-                    style={[
-                      styles.recurringBadgeText,
-                      { color: Theme.colors.secondaryGlow },
-                    ]}>
-                    Recurring 🔄
+                    style={[styles.priorityBadgeText, { color: priorityColor }]}>
+                    {item.priority}
                   </Text>
                 </View>
-              )}
-              <View
-                style={[
-                  styles.priorityBadge,
-                  {
-                    backgroundColor: `${priorityColor}15`,
-                    borderColor: priorityColor,
-                  },
-                ]}>
-                <Text
-                  style={[styles.priorityBadgeText, { color: priorityColor }]}>
-                  {item.priority}
-                </Text>
+
+                {item.isRecurring && (
+                  <View
+                    style={[
+                      styles.recurringBadge,
+                      {
+                        backgroundColor: `${Theme.colors.secondaryGlow}15`,
+                        borderColor: Theme.colors.secondaryGlow,
+                      },
+                    ]}>
+                    <Text
+                      style={[
+                        styles.recurringBadgeText,
+                        { color: Theme.colors.secondaryGlow },
+                      ]}>
+                      Recurring 🔄
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              <View style={styles.footerRight}>
+                {item.isRecurring &&
+                  item.completedDates &&
+                  item.completedDates.length > 0 && (
+                    <Text style={styles.completionsCount}>
+                      Done {item.completedDates.length}x
+                    </Text>
+                  )}
+
+                {item.completed &&
+                  item.completedDates &&
+                  item.completedDates.length > 0 && (
+                    <Text style={styles.completedDate}>
+                      Done:{' '}
+                      {new Date(
+                        item.completedDates[item.completedDates.length - 1],
+                      ).toLocaleDateString(undefined, {
+                        month: 'short',
+                        day: 'numeric',
+                      })}
+                    </Text>
+                  )}
               </View>
             </View>
-          </View>
-
-          {item.description ? (
-            <Text
-              style={[
-                styles.goalDesc,
-                item.completed && styles.goalDescCompleted,
-              ]}
-              numberOfLines={2}>
-              {item.description}
-            </Text>
-          ) : null}
-
-          {/* Footer details */}
-          <View style={styles.cardFooter}>
-            <View style={styles.categoryBadge}>
-              <CategoryIcon
-                icon={categoryIcon}
-                iconType={categoryIconType}
-                size={12}
-                color={categoryColor}
-              />
-              <Text
-                style={[styles.categoryBadgeText, { color: categoryColor }]}>
-                {categoryLabel}
-              </Text>
-            </View>
-
-            {item.isRecurring &&
-              item.completedDates &&
-              item.completedDates.length > 0 && (
-                <Text style={styles.completionsCount}>
-                  Done {item.completedDates.length}x
-                </Text>
-              )}
-
-            {item.completed &&
-              item.completedDates &&
-              item.completedDates.length > 0 && (
-                <Text style={styles.completedDate}>
-                  Done:{' '}
-                  {new Date(
-                    item.completedDates[item.completedDates.length - 1],
-                  ).toLocaleDateString(undefined, {
-                    month: 'short',
-                    day: 'numeric',
-                  })}
-                </Text>
-              )}
-          </View>
-        </Pressable>
-
-        {/* Action Panel */}
-        <View style={styles.actionsContainer}>
-          <Pressable
-            onPress={() => handleEdit(item)}
-            style={({ pressed }) => [
-              styles.actionButton,
-              pressed && { opacity: 0.6 },
-            ]}>
-            <Ionicons
-              name='pencil-outline'
-              size={18}
-              color={Theme.colors.textSecondary}
-            />
-          </Pressable>
-          <Pressable
-            onPress={() => handleDelete(item.id, item.title)}
-            style={({ pressed }) => [
-              styles.actionButton,
-              pressed && { opacity: 0.6 },
-            ]}>
-            <Ionicons
-              name='trash-outline'
-              size={18}
-              color={Theme.colors.danger}
-            />
           </Pressable>
         </View>
       </View>
@@ -345,16 +370,6 @@ export default function AllGoalsScreen() {
             )}
           </View>
         }
-      />
-
-      {/* Edit Goal Modal Overlay */}
-      <GoalEditModal
-        visible={modalVisible}
-        goal={selectedGoal}
-        onClose={() => {
-          setModalVisible(false);
-          setSelectedGoal(null);
-        }}
       />
     </View>
   );
@@ -479,16 +494,23 @@ const styles = StyleSheet.create({
   },
   cardContent: {
     flex: 1,
+    minWidth: 0,
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: 8,
     marginBottom: 4,
   },
-  goalTitle: {
+  titlePressable: {
     flex: 1,
+    minWidth: 0,
+  },
+  cardBodyPressable: {
+    width: '100%',
+  },
+  goalTitle: {
     fontSize: Theme.fonts.size.md,
     fontWeight: Theme.fonts.weight.semibold,
     color: Theme.colors.text,
@@ -521,12 +543,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
     marginTop: 4,
+  },
+  footerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    flexShrink: 1,
+  },
+  footerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   categoryBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    maxWidth: 130,
   },
   categoryBadgeText: {
     fontSize: Theme.fonts.size.xs,
@@ -540,11 +577,11 @@ const styles = StyleSheet.create({
   actionsContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginLeft: 12,
-    gap: 4,
+    flexShrink: 0,
+    gap: 2,
   },
   actionButton: {
-    padding: 6,
+    padding: 4,
   },
   emptyState: {
     alignItems: 'center',
@@ -590,11 +627,6 @@ const styles = StyleSheet.create({
     fontSize: Theme.fonts.size.sm,
     fontWeight: Theme.fonts.weight.bold,
     color: '#000',
-  },
-  badgesRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
   },
   recurringBadge: {
     borderWidth: 1,
