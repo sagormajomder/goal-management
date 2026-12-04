@@ -8,14 +8,19 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  TouchableWithoutFeedback,
-  Keyboard,
   Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Theme } from '../../components/Theme';
+import { CategoryIcon } from '../../components/CategoryIcon';
+import { CustomColorPicker } from '../../components/CustomColorPicker';
 import { useGoals } from '../../context/GoalContext';
+import {
+  CategoryIconType,
+  extractLatestEmoji,
+  getContrastTextColor,
+} from '../../utils/categoryAppearance';
 
 const NEON_COLORS = [
   '#a855f7', // Purple
@@ -39,6 +44,27 @@ const PRESET_ICONS = [
   'construct-outline',
 ];
 
+const PRESET_EMOJIS = [
+  '🎯',
+  '🔥',
+  '💪',
+  '📚',
+  '💻',
+  '💰',
+  '🏃',
+  '🧘',
+  '🥗',
+  '🎨',
+  '🎵',
+  '✈️',
+  '🏆',
+  '⭐',
+  '🌱',
+  '💡',
+  '🛒',
+  '🎓',
+];
+
 export default function AddGoalScreen() {
   const { categories, addGoal, addCategory, deleteCategory } = useGoals();
   const router = useRouter();
@@ -47,7 +73,7 @@ export default function AddGoalScreen() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<'low' | 'medium' | 'high'>('medium');
-  const [categoryId, setCategoryId] = useState('personal'); // ID of the category
+  const [categoryId, setCategoryId] = useState('personal');
   const [isRecurring, setIsRecurring] = useState(false);
   const [error, setError] = useState('');
 
@@ -55,8 +81,51 @@ export default function AddGoalScreen() {
   const [isCreatingCat, setIsCreatingCat] = useState(false);
   const [newCatLabel, setNewCatLabel] = useState('');
   const [newCatColor, setNewCatColor] = useState(NEON_COLORS[0]);
-  const [newCatIcon, setNewCatIcon] = useState(PRESET_ICONS[4]); // default to book icon
+  const [showCustomColorPicker, setShowCustomColorPicker] = useState(false);
+  const [iconPickerMode, setIconPickerMode] = useState<CategoryIconType>('ionicon');
+  const [newCatIcon, setNewCatIcon] = useState(PRESET_ICONS[4]);
+  const [newCatIconType, setNewCatIconType] = useState<CategoryIconType>('ionicon');
+  const [customEmojiInput, setCustomEmojiInput] = useState('');
+  const [emojiError, setEmojiError] = useState('');
   const [catError, setCatError] = useState('');
+
+  const resetCategoryBuilder = () => {
+    setIsCreatingCat(false);
+    setNewCatLabel('');
+    setNewCatColor(NEON_COLORS[0]);
+    setShowCustomColorPicker(false);
+    setIconPickerMode('ionicon');
+    setNewCatIcon(PRESET_ICONS[4]);
+    setNewCatIconType('ionicon');
+    setCustomEmojiInput('');
+    setEmojiError('');
+    setCatError('');
+  };
+
+  const handleCustomEmojiChange = (text: string) => {
+    if (!text.trim()) {
+      setCustomEmojiInput('');
+      setEmojiError('');
+      return;
+    }
+
+    // Backspace on multi-codepoint emojis should clear cleanly in one tap
+    if (text.length < customEmojiInput.length) {
+      setCustomEmojiInput('');
+      setEmojiError('');
+      return;
+    }
+
+    const emoji = extractLatestEmoji(text);
+    if (emoji) {
+      setCustomEmojiInput(emoji);
+      setNewCatIcon(emoji);
+      setNewCatIconType('emoji');
+      setEmojiError('');
+    } else {
+      setEmojiError('Please enter an emoji from your keyboard.');
+    }
+  };
 
   const handleSubmit = async () => {
     if (!title.trim()) {
@@ -66,7 +135,7 @@ export default function AddGoalScreen() {
 
     try {
       await addGoal(title, description, priority, categoryId, isRecurring);
-      
+
       // Clear form
       setTitle('');
       setDescription('');
@@ -74,19 +143,19 @@ export default function AddGoalScreen() {
       setCategoryId('personal');
       setIsRecurring(false);
       setError('');
-      
+
       Alert.alert(
         'Goal Created!',
         'Your goal has been successfully added.',
         [
-          { 
-            text: 'View All', 
-            onPress: () => router.push('/all' as any) 
+          {
+            text: 'View All',
+            onPress: () => router.push('/all' as any),
           },
-          { 
-            text: 'Go to Dashboard', 
-            onPress: () => router.push('/' as any) 
-          }
+          {
+            text: 'Go to Dashboard',
+            onPress: () => router.push('/' as any),
+          },
         ]
       );
     } catch (e) {
@@ -102,15 +171,16 @@ export default function AddGoalScreen() {
     }
 
     try {
-      await addCategory(newCatLabel, newCatIcon, newCatColor);
-      // Select newly created category
-      // Find the last item or wait a tiny bit, actually the best way is to let the user select it.
-      // We will select it, wait, we can infer its prefix since it will be appended.
-      // For now, let's just close the panel and clear inputs.
-      setIsCreatingCat(false);
-      setNewCatLabel('');
-      setCatError('');
-      Alert.alert('Success', `Category "${newCatLabel}" added!`);
+      const createdLabel = newCatLabel.trim();
+      const created = await addCategory(
+        createdLabel,
+        newCatIcon,
+        newCatColor,
+        newCatIconType
+      );
+      setCategoryId(created.id);
+      resetCategoryBuilder();
+      Alert.alert('Success', `Category "${createdLabel}" added!`);
     } catch (e) {
       console.error(e);
       setCatError('Failed to add category.');
@@ -123,148 +193,189 @@ export default function AddGoalScreen() {
       `Delete category "${label}"? Any goals using this will default to Personal.`,
       [
         { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'Delete', 
+        {
+          text: 'Delete',
           style: 'destructive',
           onPress: async () => {
             await deleteCategory(id);
             if (categoryId === id) {
               setCategoryId('personal');
             }
-          }
-        }
+          },
+        },
       ]
     );
   };
 
+  const isUsingCustomColor = !NEON_COLORS.includes(newCatColor.toLowerCase());
+  const builderContrastColor = getContrastTextColor(newCatColor);
+
   return (
-    <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-      <View style={styles.container}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.keyboardContainer}
+    <View style={styles.container}>
+      <KeyboardAvoidingView
+        behavior="padding"
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+        style={styles.keyboardContainer}
+      >
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContainer}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          nestedScrollEnabled={true}
+          showsVerticalScrollIndicator={false}
         >
-          <ScrollView 
-            contentContainerStyle={styles.scrollContainer}
-            showsVerticalScrollIndicator={false}
-          >
-            <View style={styles.card}>
-              <Text style={styles.title}>Define a New Goal</Text>
-              <Text style={styles.subtitle}>Success starts with clear, measurable achievements.</Text>
+          <View style={styles.card}>
+            <Text style={styles.title}>Define a New Goal</Text>
+            <Text style={styles.subtitle}>
+              Success starts with clear, measurable achievements.
+            </Text>
 
-              {/* Title Input */}
-              <Text style={styles.label}>Goal Title</Text>
-              <TextInput
-                style={[styles.input, error ? styles.inputError : null]}
-                value={title}
-                onChangeText={(text) => {
-                  setTitle(text);
-                  if (error) setError('');
-                }}
-                placeholder="e.g. Daily Coding Practice"
-                placeholderTextColor={Theme.colors.textMuted}
-              />
-              {error ? <Text style={styles.errorText}>{error}</Text> : null}
+            {/* Title Input */}
+            <Text style={styles.label}>Goal Title</Text>
+            <TextInput
+              style={[styles.input, error ? styles.inputError : null]}
+              value={title}
+              onChangeText={(text) => {
+                setTitle(text);
+                if (error) setError('');
+              }}
+              placeholder="e.g. Daily Coding Practice"
+              placeholderTextColor={Theme.colors.textMuted}
+            />
+            {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-              {/* Description Input */}
-              <Text style={styles.label}>Description / Sub-tasks</Text>
-              <TextInput
-                style={[styles.input, styles.textArea]}
-                value={description}
-                onChangeText={setDescription}
-                placeholder="e.g. Write code for 30 minutes, solve 2 algorithm puzzles..."
-                placeholderTextColor={Theme.colors.textMuted}
-                multiline={true}
-                numberOfLines={3}
-                textAlignVertical="top"
-              />
+            {/* Description Input */}
+            <Text style={styles.label}>Description / Sub-tasks</Text>
+            <TextInput
+              style={[styles.input, styles.textArea]}
+              value={description}
+              onChangeText={setDescription}
+              placeholder="e.g. Write code for 30 minutes, solve 2 algorithm puzzles..."
+              placeholderTextColor={Theme.colors.textMuted}
+              multiline={true}
+              numberOfLines={3}
+              textAlignVertical="top"
+              scrollEnabled={false}
+            />
 
-              {/* Priority Selector */}
-              <Text style={styles.label}>Priority Level</Text>
-              <View style={styles.priorityContainer}>
-                {(['low', 'medium', 'high'] as const).map((p) => {
-                  const isSelected = priority === p;
-                  const priorityColor = Theme.colors.priority[p];
-                  return (
-                    <Pressable
-                      key={p}
-                      onPress={() => setPriority(p)}
+            {/* Priority Selector */}
+            <Text style={styles.label}>Priority Level</Text>
+            <View style={styles.priorityContainer}>
+              {(['low', 'medium', 'high'] as const).map((p) => {
+                const isSelected = priority === p;
+                const priorityColor = Theme.colors.priority[p];
+                return (
+                  <Pressable
+                    key={p}
+                    onPress={() => setPriority(p)}
+                    style={[
+                      styles.priorityChip,
+                      { borderColor: priorityColor },
+                      isSelected && { backgroundColor: priorityColor },
+                    ]}
+                  >
+                    <Text
                       style={[
-                        styles.priorityChip,
-                        { borderColor: priorityColor },
-                        isSelected && { backgroundColor: priorityColor },
+                        styles.priorityText,
+                        { color: isSelected ? '#000' : priorityColor },
+                        isSelected && { fontWeight: Theme.fonts.weight.bold },
                       ]}
                     >
-                      <Text
-                        style={[
-                          styles.priorityText,
-                          { color: isSelected ? '#000' : priorityColor },
-                          isSelected && { fontWeight: Theme.fonts.weight.bold },
-                        ]}
-                      >
-                        {p.toUpperCase()}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {/* Recurring Goal Switch Toggle */}
-              <View style={styles.recurringRow}>
-                <View style={styles.recurringLeft}>
-                  <Text style={styles.recurringTitle}>Recurring Goal 🔄</Text>
-                  <Text style={styles.recurringSubtitle}>Enable to track multiple completions over time</Text>
-                </View>
-                <Pressable
-                  onPress={() => setIsRecurring(!isRecurring)}
-                  style={[
-                    styles.switchBase,
-                    isRecurring && styles.switchBaseActive
-                  ]}
-                >
-                  <View style={[
-                    styles.switchThumb,
-                    isRecurring && styles.switchThumbActive
-                  ]} />
-                </Pressable>
-              </View>
-
-              {/* Category Grid Section */}
-              <View style={styles.categoryHeader}>
-                <Text style={styles.label}>Category</Text>
-                {!isCreatingCat && (
-                  <Pressable 
-                    onPress={() => setIsCreatingCat(true)}
-                    style={styles.addCategoryLink}
-                  >
-                    <Ionicons name="add" size={14} color={Theme.colors.secondaryGlow} />
-                    <Text style={styles.addCategoryLinkText}>Custom</Text>
+                      {p.toUpperCase()}
+                    </Text>
                   </Pressable>
-                )}
+                );
+              })}
+            </View>
+
+            {/* Recurring Goal Switch Toggle */}
+            <View style={styles.recurringRow}>
+              <View style={styles.recurringLeft}>
+                <Text style={styles.recurringTitle}>Recurring Goal 🔄</Text>
+                <Text style={styles.recurringSubtitle}>
+                  Enable to track multiple completions over time
+                </Text>
               </View>
+              <Pressable
+                onPress={() => setIsRecurring(!isRecurring)}
+                hitSlop={8}
+                style={[
+                  styles.switchBase,
+                  isRecurring && styles.switchBaseActive,
+                ]}
+              >
+                <View
+                  style={[
+                    styles.switchThumb,
+                    isRecurring && styles.switchThumbActive,
+                  ]}
+                />
+              </Pressable>
+            </View>
 
-              {/* Expandable Category Builder Tray */}
-              {isCreatingCat && (
-                <View style={styles.categoryBuilderCard}>
-                  <Text style={styles.builderTitle}>Create Custom Category</Text>
+            {/* Category Grid Section */}
+            <View style={styles.categoryHeader}>
+              <Text style={styles.label}>Category</Text>
+              {!isCreatingCat && (
+                <Pressable
+                  onPress={() => setIsCreatingCat(true)}
+                  hitSlop={8}
+                  style={styles.addCategoryLink}
+                >
+                  <Ionicons name="add" size={14} color={Theme.colors.secondaryGlow} />
+                  <Text style={styles.addCategoryLinkText}>Custom</Text>
+                </Pressable>
+              )}
+            </View>
 
-                  <TextInput
-                    style={[styles.input, styles.builderInput, catError ? styles.inputError : null]}
-                    value={newCatLabel}
-                    onChangeText={(text) => {
-                      setNewCatLabel(text);
-                      if (catError) setCatError('');
-                    }}
-                    placeholder="Category Name (e.g., Reading)"
-                    placeholderTextColor={Theme.colors.textMuted}
-                  />
-                  {catError ? <Text style={styles.errorText}>{catError}</Text> : null}
+            {/* Expandable Category Builder Tray */}
+            {isCreatingCat && (
+              <View style={styles.categoryBuilderCard}>
+                <Text style={styles.builderTitle}>Create Custom Category</Text>
 
-                  {/* Colors Presets Selector */}
+                <TextInput
+                  style={[
+                    styles.input,
+                    styles.builderInput,
+                    catError ? styles.inputError : null,
+                  ]}
+                  value={newCatLabel}
+                  onChangeText={(text) => {
+                    setNewCatLabel(text);
+                    if (catError) setCatError('');
+                  }}
+                  placeholder="Category Name (e.g., Reading)"
+                  placeholderTextColor={Theme.colors.textMuted}
+                />
+                {catError ? <Text style={styles.errorText}>{catError}</Text> : null}
+
+                {/* Colors Presets + Custom Color Picker */}
+                <View style={styles.builderLabelRow}>
                   <Text style={styles.builderLabel}>Brand Color</Text>
-                  <ScrollView horizontal={true} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetColorRow}>
+                  <View style={styles.activeColorTag}>
+                    <View
+                      style={[
+                        styles.activeColorMiniDot,
+                        { backgroundColor: newCatColor },
+                      ]}
+                    />
+                    <Text style={styles.activeColorHexText}>
+                      {newCatColor.toUpperCase()}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.colorSelectorRow}>
+                  <ScrollView
+                    horizontal={true}
+                    nestedScrollEnabled={true}
+                    keyboardShouldPersistTaps="handled"
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.presetColorRow}
+                  >
                     {NEON_COLORS.map((color) => {
-                      const isSelected = newCatColor === color;
+                      const isSelected = newCatColor.toLowerCase() === color;
                       return (
                         <Pressable
                           key={color}
@@ -279,128 +390,348 @@ export default function AddGoalScreen() {
                     })}
                   </ScrollView>
 
-                  {/* Icons Presets Selector */}
-                  <Text style={styles.builderLabel}>Category Icon</Text>
-                  <ScrollView horizontal={true} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetIconRow}>
+                  <Pressable
+                    onPress={() => setShowCustomColorPicker((prev) => !prev)}
+                    style={[
+                      styles.customColorTrigger,
+                      (showCustomColorPicker || isUsingCustomColor) && {
+                        borderColor: newCatColor,
+                        backgroundColor: `${newCatColor}18`,
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name="color-palette-outline"
+                      size={14}
+                      color={
+                        showCustomColorPicker || isUsingCustomColor
+                          ? Theme.colors.text
+                          : Theme.colors.textSecondary
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.customColorTriggerText,
+                        (showCustomColorPicker || isUsingCustomColor) && {
+                          color: Theme.colors.text,
+                        },
+                      ]}
+                    >
+                      Custom
+                    </Text>
+                  </Pressable>
+                </View>
+
+                {showCustomColorPicker && (
+                  <CustomColorPicker
+                    color={newCatColor}
+                    onChangeColor={setNewCatColor}
+                  />
+                )}
+
+                {/* Icons & Custom Emoji Selector */}
+                <View style={styles.builderLabelRow}>
+                  <Text style={styles.builderLabel}>Category Icon / Emoji</Text>
+                  <View style={styles.modeSegmentedControl}>
+                    <Pressable
+                      onPress={() => {
+                        setIconPickerMode('ionicon');
+                        setEmojiError('');
+                      }}
+                      style={[
+                        styles.modeSegmentBtn,
+                        iconPickerMode === 'ionicon' && styles.modeSegmentBtnActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.modeSegmentText,
+                          iconPickerMode === 'ionicon' && styles.modeSegmentTextActive,
+                        ]}
+                      >
+                        Icons
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => setIconPickerMode('emoji')}
+                      style={[
+                        styles.modeSegmentBtn,
+                        iconPickerMode === 'emoji' && styles.modeSegmentBtnActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.modeSegmentText,
+                          iconPickerMode === 'emoji' && styles.modeSegmentTextActive,
+                        ]}
+                      >
+                        Emoji
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+
+                {iconPickerMode === 'ionicon' ? (
+                  <ScrollView
+                    horizontal={true}
+                    nestedScrollEnabled={true}
+                    keyboardShouldPersistTaps="handled"
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.presetIconRow}
+                  >
                     {PRESET_ICONS.map((icon) => {
-                      const isSelected = newCatIcon === icon;
+                      const isSelected =
+                        newCatIconType === 'ionicon' && newCatIcon === icon;
                       return (
                         <Pressable
                           key={icon}
-                          onPress={() => setNewCatIcon(icon)}
+                          onPress={() => {
+                            setNewCatIcon(icon);
+                            setNewCatIconType('ionicon');
+                          }}
                           style={[
                             styles.iconBox,
-                            isSelected && { borderColor: newCatColor, backgroundColor: `${newCatColor}10` },
+                            isSelected && {
+                              borderColor: newCatColor,
+                              backgroundColor: `${newCatColor}18`,
+                            },
                           ]}
                         >
                           <Ionicons
                             name={icon as any}
                             size={18}
-                            color={isSelected ? newCatColor : Theme.colors.textSecondary}
+                            color={
+                              isSelected ? newCatColor : Theme.colors.textSecondary
+                            }
                           />
                         </Pressable>
                       );
                     })}
                   </ScrollView>
-
-                  {/* Action row */}
-                  <View style={styles.builderActions}>
-                    <Pressable
-                      onPress={() => {
-                        setIsCreatingCat(false);
-                        setNewCatLabel('');
-                        setCatError('');
-                      }}
-                      style={styles.builderCancelButton}
-                    >
-                      <Text style={styles.builderCancelText}>Cancel</Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={handleCreateCategory}
-                      style={[styles.builderCreateButton, { backgroundColor: newCatColor }]}
-                    >
-                      <Text style={styles.builderCreateText}>Save Category</Text>
-                    </Pressable>
-                  </View>
-                </View>
-              )}
-
-              {/* Unified Categories Selector Grid */}
-              <View style={styles.categoryGrid}>
-                {categories.map((cat) => {
-                  const isSelected = categoryId === cat.id;
-                  const catColor = cat.color;
-                  return (
-                    <Pressable
-                      key={cat.id}
-                      onPress={() => setCategoryId(cat.id)}
-                      style={[
-                        styles.categoryCard,
-                        isSelected && {
-                          backgroundColor: `${catColor}15`,
-                          borderColor: catColor,
-                        },
-                      ]}
-                    >
-                      <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                        <View
-                          style={[
-                            styles.categoryIconCircle,
-                            { backgroundColor: isSelected ? catColor : `${Theme.colors.border}50` },
-                          ]}
-                        >
-                          <Ionicons
-                            name={cat.icon as any}
-                            size={18}
-                            color={isSelected ? '#000' : Theme.colors.textSecondary}
-                          />
-                        </View>
-                        <Text
-                          style={[
-                            styles.categoryText,
-                            { color: isSelected ? Theme.colors.text : Theme.colors.textSecondary },
-                            isSelected && { fontWeight: Theme.fonts.weight.semibold },
-                          ]}
-                          numberOfLines={1}
-                        >
-                          {cat.label}
+                ) : (
+                  <View style={styles.emojiBuilderWrap}>
+                    {/* Custom Emoji Keyboard Input */}
+                    <View style={styles.customEmojiInputRow}>
+                      <View
+                        style={[
+                          styles.emojiPreviewBadge,
+                          {
+                            borderColor:
+                              newCatIconType === 'emoji'
+                                ? newCatColor
+                                : Theme.colors.border,
+                            backgroundColor:
+                              newCatIconType === 'emoji'
+                                ? `${newCatColor}18`
+                                : 'rgba(5, 7, 12, 0.5)',
+                          },
+                        ]}
+                      >
+                        <Text style={styles.emojiPreviewText}>
+                          {newCatIconType === 'emoji' ? newCatIcon : '😊'}
                         </Text>
                       </View>
+                      <TextInput
+                        style={[
+                          styles.input,
+                          styles.customEmojiTextInput,
+                          emojiError ? styles.inputError : null,
+                        ]}
+                        value={customEmojiInput}
+                        onChangeText={handleCustomEmojiChange}
+                        placeholder="Type any emoji from keyboard..."
+                        placeholderTextColor={Theme.colors.textMuted}
+                      />
+                    </View>
+                    {emojiError ? (
+                      <Text style={styles.errorText}>{emojiError}</Text>
+                    ) : null}
 
-                      {/* Delete icon for custom categories */}
-                      {cat.isCustom && (
-                        <Pressable 
-                          onPress={() => handleDeleteCategory(cat.id, cat.label)}
-                          style={styles.categoryDeleteButton}
-                        >
-                          <Ionicons 
-                            name="close-circle-sharp" 
-                            size={14} 
-                            color={isSelected ? catColor : Theme.colors.textMuted} 
-                          />
-                        </Pressable>
-                      )}
-                    </Pressable>
-                  );
-                })}
+                    {/* Quick Pick Emojis */}
+                    <ScrollView
+                      horizontal={true}
+                      nestedScrollEnabled={true}
+                      keyboardShouldPersistTaps="handled"
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.presetIconRow}
+                    >
+                      {PRESET_EMOJIS.map((emoji) => {
+                        const isSelected =
+                          newCatIconType === 'emoji' && newCatIcon === emoji;
+                        return (
+                          <Pressable
+                            key={emoji}
+                            onPress={() => {
+                              setNewCatIcon(emoji);
+                              setNewCatIconType('emoji');
+                              setCustomEmojiInput(emoji);
+                              setEmojiError('');
+                            }}
+                            style={[
+                              styles.iconBox,
+                              isSelected && {
+                                borderColor: newCatColor,
+                                backgroundColor: `${newCatColor}18`,
+                              },
+                            ]}
+                          >
+                            <Text style={styles.presetEmojiText}>{emoji}</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </ScrollView>
+                  </View>
+                )}
+
+                {/* Live Preview */}
+                <View style={styles.previewSection}>
+                  <Text style={styles.previewCaption}>Preview</Text>
+                  <View
+                    style={[
+                      styles.previewChip,
+                      {
+                        backgroundColor: `${newCatColor}15`,
+                        borderColor: newCatColor,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.categoryIconCircle,
+                        { backgroundColor: newCatColor },
+                      ]}
+                    >
+                      <CategoryIcon
+                        icon={newCatIcon}
+                        iconType={newCatIconType}
+                        size={17}
+                        color={builderContrastColor}
+                      />
+                    </View>
+                    <Text style={styles.previewChipText} numberOfLines={1}>
+                      {newCatLabel.trim() || 'Custom Category'}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Action row */}
+                <View style={styles.builderActions}>
+                  <Pressable
+                    onPress={resetCategoryBuilder}
+                    style={styles.builderCancelButton}
+                  >
+                    <Text style={styles.builderCancelText}>Cancel</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={handleCreateCategory}
+                    style={[
+                      styles.builderCreateButton,
+                      { backgroundColor: newCatColor },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.builderCreateText,
+                        { color: builderContrastColor },
+                      ]}
+                    >
+                      Save Category
+                    </Text>
+                  </Pressable>
+                </View>
               </View>
+            )}
 
-              {/* Submit Button */}
-              <Pressable
-                onPress={handleSubmit}
-                style={({ pressed }) => [
-                  styles.submitButton,
-                  pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
-                ]}
-              >
-                <Text style={styles.submitButtonText}>Create Goal</Text>
-                <Ionicons name="arrow-forward" size={18} color="#000" />
-              </Pressable>
+            {/* Unified Categories Selector Grid */}
+            <View style={styles.categoryGrid}>
+              {categories.map((cat) => {
+                const isSelected = categoryId === cat.id;
+                const catColor = cat.color;
+                const activeIconColor = getContrastTextColor(catColor);
+                return (
+                  <Pressable
+                    key={cat.id}
+                    onPress={() => setCategoryId(cat.id)}
+                    style={[
+                      styles.categoryCard,
+                      isSelected && {
+                        backgroundColor: `${catColor}15`,
+                        borderColor: catColor,
+                      },
+                    ]}
+                  >
+                    <View style={styles.categoryCardLeft}>
+                      <View
+                        style={[
+                          styles.categoryIconCircle,
+                          {
+                            backgroundColor: isSelected
+                              ? catColor
+                              : `${Theme.colors.border}50`,
+                          },
+                        ]}
+                      >
+                        <CategoryIcon
+                          icon={cat.icon}
+                          iconType={cat.iconType}
+                          size={18}
+                          color={
+                            isSelected
+                              ? activeIconColor
+                              : Theme.colors.textSecondary
+                          }
+                        />
+                      </View>
+                      <Text
+                        style={[
+                          styles.categoryText,
+                          {
+                            color: isSelected
+                              ? Theme.colors.text
+                              : Theme.colors.textSecondary,
+                          },
+                          isSelected && { fontWeight: Theme.fonts.weight.semibold },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {cat.label}
+                      </Text>
+                    </View>
+
+                    {/* Delete icon for custom categories */}
+                    {cat.isCustom && (
+                      <Pressable
+                        onPress={() => handleDeleteCategory(cat.id, cat.label)}
+                        hitSlop={6}
+                        style={styles.categoryDeleteButton}
+                      >
+                        <Ionicons
+                          name="close-circle-sharp"
+                          size={14}
+                          color={isSelected ? catColor : Theme.colors.textMuted}
+                        />
+                      </Pressable>
+                    )}
+                  </Pressable>
+                );
+              })}
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </View>
-    </TouchableWithoutFeedback>
+
+            {/* Submit Button */}
+            <Pressable
+              onPress={handleSubmit}
+              style={({ pressed }) => [
+                styles.submitButton,
+                pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
+              ]}
+            >
+              <Text style={styles.submitButtonText}>Create Goal</Text>
+              <Ionicons name="arrow-forward" size={18} color="#000" />
+            </Pressable>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -412,8 +743,13 @@ const styles = StyleSheet.create({
   keyboardContainer: {
     flex: 1,
   },
+  scrollView: {
+    flex: 1,
+  },
   scrollContainer: {
+    flexGrow: 1,
     padding: 16,
+    paddingBottom: 40,
   },
   card: {
     backgroundColor: Theme.colors.card,
@@ -455,7 +791,7 @@ const styles = StyleSheet.create({
     borderColor: Theme.colors.danger,
   },
   textArea: {
-    height: 80,
+    minHeight: 88,
     textAlignVertical: 'top',
   },
   errorText: {
@@ -565,28 +901,101 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(5, 7, 12, 0.8)',
     paddingVertical: 8,
   },
+  builderLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 12,
+    marginBottom: 6,
+  },
   builderLabel: {
     fontSize: 11,
     fontWeight: Theme.fonts.weight.bold,
     color: Theme.colors.textSecondary,
-    marginTop: 10,
-    marginBottom: 6,
+  },
+  activeColorTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(5, 7, 12, 0.65)',
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    borderRadius: Theme.radius.round,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  activeColorMiniDot: {
+    width: 10,
+    height: 10,
+    borderRadius: Theme.radius.round,
+  },
+  activeColorHexText: {
+    fontSize: 10,
+    color: Theme.colors.textSecondary,
+    fontWeight: Theme.fonts.weight.semibold,
+  },
+  colorSelectorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   presetColorRow: {
-    gap: 12,
+    gap: 10,
     paddingVertical: 4,
     paddingHorizontal: 2,
+    alignItems: 'center',
   },
   colorDot: {
     width: 26,
     height: 26,
     borderRadius: Theme.radius.round,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: 'transparent',
   },
   colorDotSelected: {
     borderColor: Theme.colors.text,
     transform: [{ scale: 1.15 }],
+  },
+  customColorTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Theme.radius.round,
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    backgroundColor: 'rgba(5, 7, 12, 0.55)',
+  },
+  customColorTriggerText: {
+    fontSize: 11,
+    color: Theme.colors.textSecondary,
+    fontWeight: Theme.fonts.weight.semibold,
+  },
+  modeSegmentedControl: {
+    flexDirection: 'row',
+    backgroundColor: 'rgba(5, 7, 12, 0.7)',
+    borderRadius: Theme.radius.sm,
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    padding: 2,
+    gap: 2,
+  },
+  modeSegmentBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 4,
+  },
+  modeSegmentBtnActive: {
+    backgroundColor: Theme.colors.borderGlow,
+  },
+  modeSegmentText: {
+    fontSize: 11,
+    color: Theme.colors.textMuted,
+    fontWeight: Theme.fonts.weight.semibold,
+  },
+  modeSegmentTextActive: {
+    color: Theme.colors.text,
   },
   presetIconRow: {
     gap: 10,
@@ -594,14 +1003,68 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   iconBox: {
-    width: 34,
-    height: 34,
+    width: 36,
+    height: 36,
     borderRadius: Theme.radius.sm,
     borderWidth: 1,
     borderColor: Theme.colors.border,
     backgroundColor: 'rgba(5, 7, 12, 0.4)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  emojiBuilderWrap: {
+    gap: 8,
+  },
+  customEmojiInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  emojiPreviewBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: Theme.radius.sm,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emojiPreviewText: {
+    fontSize: 20,
+  },
+  customEmojiTextInput: {
+    flex: 1,
+    backgroundColor: 'rgba(5, 7, 12, 0.8)',
+    paddingVertical: 8,
+    fontSize: Theme.fonts.size.sm,
+  },
+  presetEmojiText: {
+    fontSize: 18,
+  },
+  previewSection: {
+    marginTop: 12,
+    gap: 6,
+  },
+  previewCaption: {
+    fontSize: 10,
+    color: Theme.colors.textMuted,
+    fontWeight: Theme.fonts.weight.semibold,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  previewChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderRadius: Theme.radius.md,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    maxWidth: '100%',
+  },
+  previewChipText: {
+    fontSize: Theme.fonts.size.sm,
+    color: Theme.colors.text,
+    fontWeight: Theme.fonts.weight.semibold,
   },
   builderActions: {
     flexDirection: 'row',
@@ -650,6 +1113,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 12,
     marginBottom: 10,
+  },
+  categoryCardLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
   },
   categoryIconCircle: {
     width: 32,

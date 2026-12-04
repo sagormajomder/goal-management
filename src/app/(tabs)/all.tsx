@@ -10,9 +10,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { CategoryIcon } from '../../components/CategoryIcon';
 import { GoalEditModal } from '../../components/GoalEditModal';
 import { Theme } from '../../components/Theme';
 import { Goal, useGoals } from '../../context/GoalContext';
+import { ensureVisibleOnDark } from '../../utils/categoryAppearance';
 
 type FilterType = 'all' | 'pending' | 'completed';
 type SortType = 'newest' | 'priority';
@@ -84,10 +86,12 @@ export default function AllGoalsScreen() {
       categories[0] || {
         label: 'Personal',
         icon: 'person-outline',
+        iconType: 'ionicon' as const,
         color: '#a855f7',
       };
-    const categoryColor = cat.color;
+    const categoryColor = ensureVisibleOnDark(cat.color);
     const categoryIcon = cat.icon;
+    const categoryIconType = cat.iconType;
     const categoryLabel = cat.label;
 
     return (
@@ -170,8 +174,9 @@ export default function AllGoalsScreen() {
           {/* Footer details */}
           <View style={styles.cardFooter}>
             <View style={styles.categoryBadge}>
-              <Ionicons
-                name={categoryIcon as any}
+              <CategoryIcon
+                icon={categoryIcon}
+                iconType={categoryIconType}
                 size={12}
                 color={categoryColor}
               />

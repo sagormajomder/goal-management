@@ -1,10 +1,16 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  CategoryIconType,
+  isEmojiIcon,
+  normalizeHexColor,
+} from '../utils/categoryAppearance';
 
 export interface Category {
   id: string;
   label: string;
-  icon: string; // Ionicons name
+  icon: string; // Ionicons name or emoji character
+  iconType?: CategoryIconType;
   color: string; // Hex color code
   isCustom?: boolean;
 }
@@ -33,7 +39,12 @@ interface GoalContextType {
   toggleComplete: (id: string) => Promise<void>;
   logRecurringCompletion: (id: string, timestamp?: string) => Promise<void>;
   deleteRecurringCompletion: (id: string, completionIndex: number) => Promise<void>;
-  addCategory: (label: string, icon: string, color: string) => Promise<void>;
+  addCategory: (
+    label: string,
+    icon: string,
+    color: string,
+    iconType?: CategoryIconType
+  ) => Promise<Category>;
   deleteCategory: (id: string) => Promise<void>;
 }
 
@@ -328,18 +339,29 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   // Custom Categories CRUD
-  const addCategory = async (label: string, icon: string, color: string) => {
+  const addCategory = async (
+    label: string,
+    icon: string,
+    color: string,
+    iconType?: CategoryIconType
+  ): Promise<Category> => {
+    const resolvedIconType: CategoryIconType =
+      iconType ?? (isEmojiIcon(icon) ? 'emoji' : 'ionicon');
+    const normalizedColor = normalizeHexColor(color) ?? color;
+
     const newCategory: Category = {
       id: `cat_${Math.random().toString(36).substring(2, 9)}`,
       label: label.trim(),
       icon,
-      color,
-      isCustom: true
+      iconType: resolvedIconType,
+      color: normalizedColor,
+      isCustom: true,
     };
-    
+
     const updatedCategories = [...categories, newCategory];
     setCategories(updatedCategories);
     await AsyncStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(updatedCategories));
+    return newCategory;
   };
 
   const deleteCategory = async (id: string) => {

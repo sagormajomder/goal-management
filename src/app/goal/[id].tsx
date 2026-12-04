@@ -10,8 +10,10 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CategoryIcon } from '../../components/CategoryIcon';
 import { Theme } from '../../components/Theme';
 import { useGoals } from '../../context/GoalContext';
+import { ensureVisibleOnDark } from '../../utils/categoryAppearance';
 
 export default function GoalDetailsScreen() {
   const { id } = useLocalSearchParams();
@@ -48,8 +50,10 @@ export default function GoalDetailsScreen() {
     id: 'unknown',
     label: 'Other',
     icon: 'ellipsis-horizontal-outline',
+    iconType: 'ionicon' as const,
     color: Theme.colors.textMuted,
   };
+  const visibleCategoryColor = ensureVisibleOnDark(category.color);
 
   const priorityColor = Theme.colors.priority[goal.priority];
   const completedDates = goal.completedDates || [];
@@ -165,17 +169,18 @@ export default function GoalDetailsScreen() {
               style={[
                 styles.categoryBadge,
                 {
-                  backgroundColor: `${category.color}15`,
-                  borderColor: category.color,
+                  backgroundColor: `${visibleCategoryColor}15`,
+                  borderColor: visibleCategoryColor,
                 },
               ]}>
-              <Ionicons
-                name={category.icon as any}
+              <CategoryIcon
+                icon={category.icon}
+                iconType={category.iconType}
                 size={14}
-                color={category.color}
+                color={visibleCategoryColor}
               />
               <Text
-                style={[styles.categoryBadgeText, { color: category.color }]}>
+                style={[styles.categoryBadgeText, { color: visibleCategoryColor }]}>
                 {category.label}
               </Text>
             </View>
