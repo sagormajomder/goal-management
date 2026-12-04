@@ -3,19 +3,20 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React from 'react';
 import {
   Alert,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Theme } from '../../components/Theme';
 import { useGoals } from '../../context/GoalContext';
 
 export default function GoalDetailsScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const {
     goals,
     categories,
@@ -135,7 +136,7 @@ export default function GoalDetailsScreen() {
   return (
     <View style={styles.container}>
       {/* Custom Navigation Bar */}
-      <View style={styles.navBar}>
+      <View style={[styles.navBar, { paddingTop: insets.top + 12 }]}>
         <Pressable
           onPress={() => router.back()}
           style={({ pressed }) => [
@@ -152,7 +153,10 @@ export default function GoalDetailsScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.scrollContainer}
+        contentContainerStyle={[
+          styles.scrollContainer,
+          { paddingBottom: Math.max(insets.bottom + 24, 40) },
+        ]}
         showsVerticalScrollIndicator={false}>
         {/* Core Metadata Info Card */}
         <View style={styles.infoCard}>
@@ -372,7 +376,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: Platform.OS === 'ios' ? 60 : 40,
     paddingBottom: 16,
     paddingHorizontal: 16,
     borderBottomWidth: 1,

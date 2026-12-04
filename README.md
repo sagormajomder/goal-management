@@ -67,7 +67,7 @@ Keep your momentum alive! The dashboard features an active daily streak system:
 
 ## 🛠️ Architecture & Tech Stack
 
-- **Framework:** [Expo v55.0.0](https://docs.expo.dev/) (React Native)
+- **Framework:** [Expo v58.0.0](https://docs.expo.dev/) (React Native)
 - **Navigation:** [Expo Router v2](https://docs.expo.dev/router/introduction/)
 - **Data Persistence:** [@react-native-async-storage/async-storage v2](https://github.com/react-native-async-storage/async-storage)
 - **Animation & Visuals:** `react-native-reanimated`, custom HSL tailored gradients, and premium custom shadows (`Theme.ts`)

@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   childContainer: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     justifyContent: 'center',
     alignItems: 'center',
   }

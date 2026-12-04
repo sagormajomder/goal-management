@@ -1,9 +1,13 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Theme } from '../../components/Theme';
 
 export default function TabLayout() {
+  const insets = useSafeAreaInsets();
+  const tabBarBottomPadding = insets.bottom > 0 ? insets.bottom + 4 : 10;
+
   return (
     <Tabs
       screenOptions={{
@@ -28,8 +32,8 @@ export default function TabLayout() {
           backgroundColor: Theme.colors.card,
           borderTopWidth: 1,
           borderTopColor: Theme.colors.border,
-          height: 64,
-          paddingBottom: 10,
+          height: 54 + tabBarBottomPadding,
+          paddingBottom: tabBarBottomPadding,
           paddingTop: 8,
           position: 'relative',
         },
@@ -49,7 +53,7 @@ export default function TabLayout() {
             <Ionicons
               name={focused ? 'grid' : 'grid-outline'}
               size={22}
-              color={color}
+              color={typeof color === 'string' ? color : undefined}
             />
           ),
         }}
@@ -64,7 +68,7 @@ export default function TabLayout() {
             <Ionicons
               name={focused ? 'add-circle' : 'add-circle-outline'}
               size={24}
-              color={color}
+              color={typeof color === 'string' ? color : undefined}
             />
           ),
         }}
@@ -79,7 +83,7 @@ export default function TabLayout() {
             <Ionicons
               name={focused ? 'clipboard' : 'clipboard-outline'}
               size={22}
-              color={color}
+              color={typeof color === 'string' ? color : undefined}
             />
           ),
         }}

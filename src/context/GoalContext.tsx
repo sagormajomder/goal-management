@@ -210,8 +210,12 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
         let completedDates = goal.completedDates || [];
         
         if (!wasRecurring && isRecurring) {
-          // Converted standard to recurring: keep standard completions
-          completedDates = goal.completed ? [new Date().toISOString()] : [];
+          // Converted standard to recurring: preserve existing completion timestamps
+          completedDates = goal.completed
+            ? completedDates.length > 0
+              ? completedDates
+              : [new Date().toISOString()]
+            : [];
         } else if (wasRecurring && !isRecurring) {
           // Converted recurring to standard: truncate history to standard single complete state
           completedDates = goal.completed && completedDates.length > 0 ? [completedDates[completedDates.length - 1]] : [];
