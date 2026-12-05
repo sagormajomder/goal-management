@@ -1,5 +1,6 @@
 # Exclude non-app marketing assets and local workspace files from EAS Build uploads
 assets/play-store-listing/
+landing-page/
 .vscode/
 README.md
 LICENSE

@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Goal Management — Habit Tracker, Streaks &amp; Smart Reminders</title>
+  <meta name="description" content="Build daily habits, track streaks, inspect monthly completion calendars, set offline reminders, and back up your goals locally with 100% privacy.">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a href="#main-heading" class="skip-link visually-hidden">Skip to content</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="site-logo" href="index.html">
+        <picture>
+          <source type="image/webp" srcset="assets/app-icon.webp">
+          <img src="assets/app-icon.png" alt="" width="40" height="40">
+        </picture>
+        <span>Goal Management</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary">
+        <button
+          class="menu-button"
+          type="button"
+          aria-controls="site-menu"
+          aria-expanded="false"
+        >
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+          <span>Menu</span>
+        </button>
+
+        <ul id="site-menu" class="site-menu" hidden>
+          <li><a href="index.html" aria-current="page">Overview</a></li>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#screenshots">Screenshots</a></li>
+          <li><a href="#how-it-works">How It Works</a></li>
+          <li><a href="privacy-policy.html">Privacy Policy</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <span class="pill-badge"><span class="android-dot" aria-hidden="true"></span> Made for your Android routine</span>
+          <h1 id="main-heading" class="hero-title" tabindex="-1">
+            Your day, in focus.<br>
+            <span class="hero-title-accent">One goal at a time.</span>
+          </h1>
+          <p class="hero-lead">
+            Track one-time milestones alongside daily recurring habits using visual completion rings, a 7-day streak flame, interactive calendars, smart offline reminders, and portable JSON backups—with zero accounts or ads.
+          </p>
+
+          <div class="cta-group">
+            <a class="btn btn-primary" href="#screenshots">Explore App Screens</a>
+            <a class="btn btn-secondary" href="privacy-policy.html">Read Privacy Policy</a>
+          </div>
+
+          <ul class="trust-list">
+            <li><span class="trust-dot" aria-hidden="true"></span> No Sign-Up or Ads</li>
+            <li><span class="trust-dot" aria-hidden="true"></span> Works 100% Offline</li>
+            <li><span class="trust-dot" aria-hidden="true"></span> JSON Export &amp; Safe Merge</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual">
+          <div class="hero-orbit" aria-hidden="true"></div>
+          <div class="hero-status hero-status-top" aria-hidden="true">
+            <span class="status-icon status-icon-flame">♨</span>
+            <span><strong>12 day streak</strong><small>Keep it going</small></span>
+          </div>
+          <figure class="hero-shot">
+            <picture>
+              <source type="image/webp" srcset="assets/screen-01-dashboard.webp">
+              <img
+                src="assets/screen-01-dashboard.png"
+                alt="Goal Management dashboard showing a 12-day streak flame, 75% analytics ring, and Focus Board"
+                width="720"
+                height="1280"
+                fetchpriority="high"
+              >
+            </picture>
+          </figure>
+          <div class="hero-status hero-status-bottom" aria-hidden="true">
+            <span class="status-icon status-icon-check">✓</span>
+            <span><strong>Today is on track</strong><small>3 goals completed</small></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-eyebrow">Built for Consistency</p>
+          <h2>Everything You Need to Stay on Track</h2>
+          <p class="section-sub">Designed with a focused interface in both Dark and Light modes so checking off priorities takes seconds.</p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card reveal-item">
+            <div class="feature-icon" data-tone="flame" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3c.5 3.5-2 5.5-2 8.5a4 4 0 0 0 8 0c0-2-1-3.5-2.5-5 .5 2-.5 3.5-1.5 4.5 0-3-1-6-2-8Z"/>
+                <path d="M8.5 14.5A4.5 4.5 0 0 0 12 21a5 5 0 0 0 5-5c0-1.6-.6-3-1.5-4.1"/>
+              </svg>
+            </div>
+            <h3>Gamified Streak Tracker</h3>
+            <p>Stay motivated with a live Daily Streak counter, a 7-day activity matrix with today's pulse, and an all-time Longest Streak record.</p>
+          </article>
+
+          <article class="feature-card reveal-item">
+            <div class="feature-icon" data-tone="indigo" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21.21 15.89A10 10 0 1 1 8 2.83"/>
+                <path d="M22 12A10 10 0 0 0 12 2v10z"/>
+              </svg>
+            </div>
+            <h3>Focus Board &amp; Progress Ring</h3>
+            <p>Monitor live completion percentages across Total, Completed, and Pending goals while surfacing your top 3 priorities on the Focus Board.</p>
+          </article>
+
+          <article class="feature-card reveal-item">
+            <div class="feature-icon" data-tone="emerald" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2"/>
+                <line x1="16" y1="2" x2="16" y2="6"/>
+                <line x1="8" y1="2" x2="8" y2="6"/>
+                <line x1="3" y1="10" x2="21" y2="10"/>
+              </svg>
+            </div>
+            <h3>Calendar Insights &amp; Logs</h3>
+            <p>Inspect monthly completion calendars, tap any highlighted day to view exact timestamps, and manage collapsible All, Weekly, or Monthly logs.</p>
+          </article>
+
+          <article class="feature-card reveal-item">
+            <div class="feature-icon" data-tone="cyan" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              </svg>
+            </div>
+            <h3>Smart Local Reminders</h3>
+            <p>Schedule Once, Daily, Weekly, or Monthly notifications with quick time chips, custom notes, deep-linking, and auto-pause upon completion.</p>
+          </article>
+
+          <article class="feature-card reveal-item">
+            <div class="feature-icon" data-tone="rose" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="13.5" cy="6.5" r="2.5"/>
+                <circle cx="17.5" cy="10.5" r="2.5"/>
+                <circle cx="8.5" cy="7.5" r="2.5"/>
+                <circle cx="6.5" cy="12.5" r="2.5"/>
+                <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6Z"/>
+              </svg>
+            </div>
+            <h3>Custom Categories &amp; HSL Picker</h3>
+            <p>Create personal categories using vector icons or any keyboard emoji, paired with a live Hue/Saturation/Brightness and Hex color picker.</p>
+          </article>
+
+          <article class="feature-card reveal-item">
+            <div class="feature-icon" data-tone="amber" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+            </div>
+            <h3>JSON Backup, Export &amp; Restore</h3>
+            <p>Export a JSON backup to device storage or share to other apps, then restore anytime from file or pasted JSON with Safe Merge or Full Replace.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="screenshots" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-eyebrow">Inside the App</p>
+          <h2>Explore Every Screen in v2.1.0</h2>
+          <p class="section-sub">From the daily streak dashboard and calendar insights to adaptive Light &amp; Dark themes and local backup tools.</p>
+        </div>
+
+        <div class="gallery-controls" role="group" aria-label="Jump to app screen">
+          <button type="button" class="filter-pill" data-shot-target="shot-dashboard" aria-pressed="true">Dashboard</button>
+          <button type="button" class="filter-pill" data-shot-target="shot-all-goals" aria-pressed="false">All Goals</button>
+          <button type="button" class="filter-pill" data-shot-target="shot-calendar" aria-pressed="false">Calendar &amp; Stats</button>
+          <button type="button" class="filter-pill" data-shot-target="shot-reminders" aria-pressed="false">Smart Reminders</button>
+          <button type="button" class="filter-pill" data-shot-target="shot-categories" aria-pressed="false">Custom Categories</button>
+          <button type="button" class="filter-pill" data-shot-target="shot-settings-light" aria-pressed="false">Light Theme Settings</button>
+          <button type="button" class="filter-pill" data-shot-target="shot-settings-backup" aria-pressed="false">Export &amp; Import</button>
+          <button type="button" class="filter-pill" data-shot-target="shot-restore-modal" aria-pressed="false">Restore Preview</button>
+        </div>
+
+        <div class="screenshots-track" tabindex="0" aria-label="App screenshots gallery">
+          <figure id="shot-dashboard" class="shot-card is-selected">
+            <div class="shot-frame">
+              <picture>
+                <source type="image/webp" srcset="assets/screen-01-dashboard.webp">
+                <img src="assets/screen-01-dashboard.png" alt="Dashboard screen with Daily Streak flame, Analytics ring, and Focus Board" width="720" height="1280" loading="lazy">
+              </picture>
+            </div>
+            <figcaption>Daily Streaks &amp; Focus Board</figcaption>
+          </figure>
+
+          <figure id="shot-all-goals" class="shot-card">
+            <div class="shot-frame">
+              <picture>
+                <source type="image/webp" srcset="assets/screen-02-all-goals.webp">
+                <img src="assets/screen-02-all-goals.png" alt="All Goals screen showing search, status filters, priority sorting, and completion counts" width="720" height="1280" loading="lazy">
+              </picture>
+            </div>
+            <figcaption>Search, Filter &amp; Priority Sort</figcaption>
+          </figure>
+
+          <figure id="shot-calendar" class="shot-card">
+            <div class="shot-frame">
+              <picture>
+                <source type="image/webp" srcset="assets/screen-03-calendar.webp">
+                <img src="assets/screen-03-calendar.png" alt="Goal Details screen with reminder card, 7/30/365-day analytics, and monthly completion calendar" width="720" height="1280" loading="lazy">
+              </picture>
+            </div>
+            <figcaption>Goal Details &amp; Monthly Calendar</figcaption>
+          </figure>
+
+          <figure id="shot-reminders" class="shot-card">
+            <div class="shot-frame">
+              <picture>
+                <source type="image/webp" srcset="assets/screen-04-reminders.webp">
+                <img src="assets/screen-04-reminders.png" alt="Goal Reminder modal with Weekly repeat days, quick time chips, minute snaps, and custom note" width="720" height="1280" loading="lazy">
+              </picture>
+            </div>
+            <figcaption>Flexible Local Reminders</figcaption>
+          </figure>
+
+          <figure id="shot-categories" class="shot-card">
+            <div class="shot-frame">
+              <picture>
+                <source type="image/webp" srcset="assets/screen-05-categories.webp">
+                <img src="assets/screen-05-categories.png" alt="Create Custom Category modal with HSL and Hex color picker and emoji selector" width="720" height="1280" loading="lazy">
+              </picture>
+            </div>
+            <figcaption>Custom Categories &amp; HSL Picker</figcaption>
+          </figure>
+
+          <figure id="shot-settings-light" class="shot-card">
+            <div class="shot-frame">
+              <picture>
+                <source type="image/webp" srcset="assets/screen-06-settings-light.webp">
+                <img src="assets/screen-06-settings-light.png" alt="Settings screen in Light theme showing Appearance selector, Custom Categories, and Built-in Categories" width="720" height="1280" loading="lazy">
+              </picture>
+            </div>
+            <figcaption>Adaptive Light Mode &amp; Categories</figcaption>
+          </figure>
+
+          <figure id="shot-settings-backup" class="shot-card">
+            <div class="shot-frame">
+              <picture>
+                <source type="image/webp" srcset="assets/screen-07-settings-backup.webp">
+                <img src="assets/screen-07-settings-backup.png" alt="Settings screen showing Data Backup and Restore options, Feature Guide, and Privacy summary" width="720" height="1280" loading="lazy">
+              </picture>
+            </div>
+            <figcaption>Data Backup &amp; Export in Settings</figcaption>
+          </figure>
+
+          <figure id="shot-restore-modal" class="shot-card">
+            <div class="shot-frame">
+              <picture>
+                <source type="image/webp" srcset="assets/screen-08-restore-preview.webp">
+                <img src="assets/screen-08-restore-preview.png" alt="Restore Backup modal showing goal summary counts and Merge or Replace import options" width="720" height="1280" loading="lazy">
+              </picture>
+            </div>
+            <figcaption>Backup Preview: Merge or Replace</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="how-it-works" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-eyebrow">Simple Workflow</p>
+          <h2>How Goal Management Works</h2>
+          <p class="section-sub">Start immediately with 6 pre-loaded starter goals or build your own routine in seconds.</p>
+        </div>
+
+        <div class="steps-grid">
+          <article class="step-card reveal-item">
+            <span class="step-num" aria-hidden="true">1</span>
+            <h3>Define Your Goals</h3>
+            <p>Add one-time milestones or daily-resetting recurring habits with priority levels, notes, and custom categories.</p>
+          </article>
+
+          <article class="step-card reveal-item">
+            <span class="step-num" aria-hidden="true">2</span>
+            <h3>Set Smart Reminders</h3>
+            <p>Attach Once, Daily, Weekly, or Monthly on-device reminders with custom notification notes and instant deep-linking.</p>
+          </article>
+
+          <article class="step-card reveal-item">
+            <span class="step-num" aria-hidden="true">3</span>
+            <h3>Build Daily Streaks</h3>
+            <p>Check off tasks right from the Home Focus Board or All Goals tab to light up your 7-day flame and beat your best record.</p>
+          </article>
+
+          <article class="step-card reveal-item">
+            <span class="step-num" aria-hidden="true">4</span>
+            <h3>Analyze &amp; Back Up</h3>
+            <p>Explore completion calendars and timestamped logs, and export or merge portable JSON backups whenever you switch devices.</p>
+          </article>
+        </div>
+
+        <aside class="privacy-banner">
+          <div class="privacy-banner-copy">
+            <h2>100% Local-First Privacy by Design</h2>
+            <p>
+              Your goals, streaks, categories, and reminder schedules never leave your device unless you explicitly choose to export or share a JSON backup file. No accounts, no ads, and no tracking SDKs.
+            </p>
+          </div>
+          <a class="btn btn-primary" href="privacy-policy.html">View Full Privacy Policy</a>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div class="footer-brand">
+        <strong>Goal Management</strong> • <span>Version 2.1.0</span>
+        <p>
+          Package: <code>com.sagormajomder.goalmanagement</code><br>
+          Built by Sagor Majomder • Contact: <a href="mailto:sagormajomder@gmail.com">sagormajomder@gmail.com</a>
+        </p>
+      </div>
+
+      <nav aria-label="Footer">
+        <ul class="footer-links">
+          <li><a href="index.html">Overview</a></li>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#screenshots">Screenshots</a></li>
+          <li><a href="privacy-policy.html">Privacy Policy</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

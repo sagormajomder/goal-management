@@ -1,12 +1,13 @@
 # Privacy Policy for Goal Management
 
 **Effective Date:** December 5, 2026  
+**Version:** 2.1.0  
 **Developer:** Sagor Majomder  
 **Application:** Goal Management (`com.sagormajomder.goalmanagement`)
 
 ## 1. Overview
 
-Goal Management is built with a **100% local-first, privacy-first** architecture. We respect your privacy and designed the app so that you can manage your goals, daily habits, analytics, and reminders without creating an account or sharing personal information.
+Goal Management is built with a **100% local-first, privacy-first** architecture. We respect your privacy and designed the app so that you can manage your goals, daily habits, completion calendars, and reminders without creating an account or sharing personal information.
 
 **In short: Goal Management does not collect, transmit, sell, or share any personal data.**
 
@@ -17,10 +18,10 @@ Goal Management is built with a **100% local-first, privacy-first** architecture
 ### Data Stored Locally on Your Device
 All information you enter or generate inside Goal Management is stored **exclusively on your device** using local app storage (`AsyncStorage`). This includes:
 - Goal titles, descriptions/notes, priorities, categories, and recurring status
-- Goal completion dates, timestamps, and streak statistics
-- Custom category names, colors, icons, and emojis
-- Reminder schedules and optional reminder notes
-- App preferences such as theme selection (System, Light, or Dark) and onboarding completion state
+- Goal completion dates, timestamps, current streak calculations, and longest streak records
+- Custom category names, hex colors, icons, and emojis
+- Local reminder schedules (Once, Daily, Weekly, Monthly) and optional reminder notes
+- App preferences and local setup state, including theme selection (System, Light, or Dark), onboarding completion status, and first-install date (used only to date starter sample goals)
 
 We do **not** have access to this data, and it is never uploaded to any external server or cloud database.
 
@@ -39,17 +40,18 @@ Goal Management requests only the permissions strictly necessary to deliver core
 
 - **Notifications (`POST_NOTIFICATIONS` on Android 13+):** Used solely to display scheduled local goal and habit reminders configured by you. Remote push notifications are disabled.
 - **Run at Startup / Boot Receiver (`RECEIVE_BOOT_COMPLETED`):** Used by the local notification scheduler to restore your scheduled on-device reminders after your phone restarts.
+- **No Broad Storage Permissions:** Legacy broad external storage permissions (`READ_EXTERNAL_STORAGE` and `WRITE_EXTERNAL_STORAGE`) are explicitly blocked. Backup export and import rely on your device's native folder picker, document picker, and system share sheet only when triggered by you.
 
 You can grant, deny, or revoke notification permission at any time in your device's system settings. All other app features continue to work normally even if notifications are disabled.
 
 ---
 
-## 4. Data Retention and Deletion
+## 4. Data Retention, Backup & Deletion
 
 Because all app data resides solely on your device, you have complete control over your data at all times:
 - **Delete specific items:** Remove individual goals, completion logs, or custom categories directly inside the app.
 - **Delete all app data:** Clear the app's storage in your device settings or uninstall Goal Management to permanently erase all locally stored data and cancel pending local reminders.
-- **User-initiated backup & restore:** You can optionally export your data to a local `.json` file, share it to another app using your device's system share sheet, or import a `.json` backup file via the system file picker. These actions are strictly user-initiated, require no broad storage permissions, and never send data to our servers.
+- **User-initiated backup & restore:** You can optionally export a local `.json` backup to a device folder you select, share it via your system share sheet, or restore from a `.json` file or pasted JSON text using **Merge with Existing Data** or **Replace All Data**. These actions are strictly user-initiated, require no broad storage permissions, and never send data to developer servers. If you share a backup file to a third-party app (such as email, cloud drive, or messaging), that app's privacy policy applies to the shared file.
 
 ---
 
@@ -76,4 +78,4 @@ If future updates introduce new features (such as optional cloud backup or sync)
 If you have any questions or concerns about this Privacy Policy or Goal Management, please contact:
 
 - **Developer:** Sagor Majomder
-- **Email:** [Insert Your Play Console Support Email Here]
+- **Email:** sagormajomder@gmail.com
