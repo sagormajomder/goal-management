@@ -15,6 +15,7 @@ import { Goal, useGoals } from '../../context/GoalContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useTheme } from '../../context/ThemeContext';
 import { ensureVisibleOnSurface } from '../../utils/categoryAppearance';
+import { parseValidDate } from '../../utils/dateUtils';
 import {
   formatReminderCompact,
   isReminderExpired,
@@ -284,19 +285,24 @@ export default function AllGoalsScreen() {
                     </Text>
                   )}
 
-                {item.completed &&
+                {!item.isRecurring &&
+                  item.completed &&
                   item.completedDates &&
-                  item.completedDates.length > 0 && (
-                    <Text style={styles.completedDate}>
-                      Done:{' '}
-                      {new Date(
-                        item.completedDates[item.completedDates.length - 1],
-                      ).toLocaleDateString(undefined, {
-                        month: 'short',
-                        day: 'numeric',
-                      })}
-                    </Text>
-                  )}
+                  item.completedDates.length > 0 && (() => {
+                    const lastDate = parseValidDate(
+                      item.completedDates[item.completedDates.length - 1],
+                    );
+                    if (!lastDate) return null;
+                    return (
+                      <Text style={styles.completedDate}>
+                        Done:{' '}
+                        {lastDate.toLocaleDateString(undefined, {
+                          month: 'short',
+                          day: 'numeric',
+                        })}
+                      </Text>
+                    );
+                  })()}
               </View>
             </View>
           </Pressable>

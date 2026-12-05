@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { CategoryBuilderModal } from '../../components/CategoryBuilderModal';
 import { CategoryIcon } from '../../components/CategoryIcon';
@@ -43,6 +44,7 @@ export default function SettingsScreen() {
   const { theme, themePreference, setThemePreference, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
 
+  const appVersion = Constants.expoConfig?.version ?? '2.0.0';
   const [modalVisible, setModalVisible] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [notificationPermission, setNotificationPermission] =
@@ -448,6 +450,30 @@ export default function SettingsScreen() {
             color={theme.colors.textMuted}
           />
         </Pressable>
+
+        {/* About & Local-First Privacy Section */}
+        <Text style={styles.groupLabel}>About & Privacy</Text>
+        <View style={[styles.card, styles.aboutCard]}>
+          <View style={styles.aboutRow}>
+            <View style={styles.aboutIconWrap}>
+              <Ionicons
+                name="shield-checkmark-outline"
+                size={18}
+                color={theme.colors.successGlow}
+              />
+            </View>
+            <View style={styles.categoryMeta}>
+              <Text style={styles.categoryLabel}>100% Local-First Privacy</Text>
+              <Text style={styles.categoryCount}>
+                No accounts, ads, or cloud tracking. Your goals, logs, and reminders stay privately on your device.
+              </Text>
+            </View>
+          </View>
+          <View style={styles.aboutFooter}>
+            <Text style={styles.aboutVersionLabel}>Goal Management</Text>
+            <Text style={styles.aboutVersionValue}>Version {appVersion}</Text>
+          </View>
+        </View>
       </ScrollView>
 
       <CategoryBuilderModal
@@ -721,5 +747,43 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     fontSize: theme.fonts.size.xs,
     fontWeight: theme.fonts.weight.bold,
     color: '#ffffff',
+  },
+  aboutCard: {
+    paddingVertical: 14,
+  },
+  aboutRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  aboutIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: theme.radius.round,
+    backgroundColor: `${theme.colors.successGlow}18`,
+    borderWidth: 1,
+    borderColor: `${theme.colors.successGlow}45`,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  aboutFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+  },
+  aboutVersionLabel: {
+    fontSize: theme.fonts.size.xs,
+    fontWeight: theme.fonts.weight.semibold,
+    color: theme.colors.textSecondary,
+  },
+  aboutVersionValue: {
+    fontSize: theme.fonts.size.xs,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.primaryGlow,
   },
 });

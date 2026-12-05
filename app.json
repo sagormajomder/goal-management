@@ -2,7 +2,7 @@
   "expo": {
     "name": "Goal Management",
     "slug": "goal-management",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "goalmanagement",
@@ -18,7 +18,11 @@
         "monochromeImage": "./assets/images/adaptive-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.sagormajomder.goalmanagement"
+      "package": "com.sagormajomder.goalmanagement",
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "web": {
       "output": "static",
@@ -40,7 +44,9 @@
       [
         "expo-notifications",
         {
+          "icon": "./assets/images/notification-icon.png",
           "color": "#06b6d4",
+          "defaultChannel": "goal-reminders",
           "enableRemoteNotifications": false
         }
       ]

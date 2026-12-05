@@ -12,7 +12,10 @@ import { AppTheme } from '../../components/Theme';
 import { useGoals } from '../../context/GoalContext';
 import { useTheme } from '../../context/ThemeContext';
 import { CircularProgress } from '../../components/CircularProgress';
+import { parseValidDate, toLocalDateKey } from '../../utils/dateUtils';
 import { formatReminderCompact } from '../../utils/reminderFormatting';
+
+const PRIORITY_WEIGHT = { high: 3, medium: 2, low: 1 };
 
 export default function DashboardScreen() {
   const { goals, currentStreak, longestStreak, toggleComplete } = useGoals();
@@ -27,19 +30,15 @@ export default function DashboardScreen() {
   const completionRate = totalGoals > 0 ? completedGoals / totalGoals : 0;
   const percentage = Math.round(completionRate * 100);
 
-  // Get local date YYYY-MM-DD
-  const getLocalDateString = (date: Date) => {
-    const offset = date.getTimezoneOffset();
-    const localDate = new Date(date.getTime() - (offset * 60 * 1000));
-    return localDate.toISOString().split('T')[0];
-  };
-
   // Get unique dates when goals were completed under V2 schema
   const completedDates = new Set<string>();
   goals.forEach(g => {
     if (g.completedDates) {
       g.completedDates.forEach(d => {
-        completedDates.add(getLocalDateString(new Date(d)));
+        const parsed = parseValidDate(d);
+        if (parsed) {
+          completedDates.add(toLocalDateKey(parsed));
+        }
       });
     }
   });
@@ -56,10 +55,12 @@ export default function DashboardScreen() {
   };
 
   const last7Days = getLast7Days();
+  const todayStr = toLocalDateKey(new Date());
 
-  // Get today's brief focus (top 3 pending goals)
+  // Get today's brief focus (top 3 highest-priority pending goals)
   const todayFocus = goals
     .filter((g) => !g.completed)
+    .sort((a, b) => PRIORITY_WEIGHT[b.priority] - PRIORITY_WEIGHT[a.priority])
     .slice(0, 3);
 
   // Formatted date header
@@ -78,10 +79,12 @@ export default function DashboardScreen() {
           <Text style={styles.greetingText}>Keep Moving Forward!</Text>
         </View>
         <Pressable 
-          onPress={() => router.push('/all' as any)}
+          onPress={() => router.push('/settings' as any)}
+          accessibilityLabel="Open Settings"
+          hitSlop={6}
           style={({ pressed }) => [styles.avatarButton, pressed && { opacity: 0.8 }]}
         >
-          <Ionicons name="person-circle-outline" size={36} color={theme.colors.primaryGlow} />
+          <Ionicons name="settings-outline" size={26} color={theme.colors.primaryGlow} />
         </Pressable>
       </View>
 
@@ -112,9 +115,9 @@ export default function DashboardScreen() {
         {/* 7-Day Activity Tracker */}
         <View style={styles.weekContainer}>
           {last7Days.map((day, index) => {
-            const dateStr = getLocalDateString(day);
+            const dateStr = toLocalDateKey(day);
             const isCompleted = completedDates.has(dateStr);
-            const isToday = getLocalDateString(new Date()) === dateStr;
+            const isToday = todayStr === dateStr;
             const dayLabel = day.toLocaleDateString(undefined, { weekday: 'narrow' });
 
             return (

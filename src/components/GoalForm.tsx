@@ -101,6 +101,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
   const [reminderTouched, setReminderTouched] = useState(false);
   const [reminderError, setReminderError] = useState('');
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Modal Triggers
   const [showReminderModal, setShowReminderModal] = useState(false);
@@ -177,7 +178,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
   };
 
   const handleSubmit = async () => {
-    if (isEdit && !isDirty) return;
+    if (isSubmitting || (isEdit && !isDirty)) return;
 
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
@@ -204,6 +205,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
       ? formatReminderSummary(reminder)
       : undefined;
 
+    setIsSubmitting(true);
     try {
       if (isEdit && initialGoal) {
         const result = await editGoal(
@@ -257,6 +259,8 @@ export const GoalForm: React.FC<GoalFormProps> = ({
           : 'Failed to create goal. Please try again.',
         variant: 'error',
       });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -587,12 +591,12 @@ export const GoalForm: React.FC<GoalFormProps> = ({
           {/* Submit Button */}
           <Pressable
             onPress={handleSubmit}
-            disabled={isEdit && !isDirty}
+            disabled={isSubmitting || (isEdit && !isDirty)}
             style={({ pressed }) => [
               styles.submitButton,
-              isEdit && !isDirty && styles.submitButtonDisabled,
+              (isSubmitting || (isEdit && !isDirty)) && styles.submitButtonDisabled,
               pressed &&
-                !(isEdit && !isDirty) && {
+                !(isSubmitting || (isEdit && !isDirty)) && {
                   opacity: 0.9,
                   transform: [{ scale: 0.98 }],
                 },
@@ -601,20 +605,24 @@ export const GoalForm: React.FC<GoalFormProps> = ({
             <Text
               style={[
                 styles.submitButtonText,
-                isEdit && !isDirty && styles.submitButtonTextDisabled,
+                (isSubmitting || (isEdit && !isDirty)) && styles.submitButtonTextDisabled,
               ]}
             >
-              {isEdit
-                ? isDirty
-                  ? 'Save Changes'
-                  : 'No Changes'
-                : 'Create Goal'}
+              {isSubmitting
+                ? isEdit
+                  ? 'Saving...'
+                  : 'Creating...'
+                : isEdit
+                  ? isDirty
+                    ? 'Save Changes'
+                    : 'No Changes'
+                  : 'Create Goal'}
             </Text>
             <Ionicons
               name={isEdit ? 'checkmark-done' : 'arrow-forward'}
               size={18}
               color={
-                isEdit && !isDirty
+                isSubmitting || (isEdit && !isDirty)
                   ? theme.colors.textMuted
                   : theme.colors.onPrimary
               }

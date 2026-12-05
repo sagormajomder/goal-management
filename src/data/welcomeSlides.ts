@@ -78,7 +78,7 @@ export const WELCOME_SLIDES: WelcomeSlide[] = [
       {
         icon: 'sparkles-outline',
         title: 'Starter Goals Ready',
-        description: 'Six one-time and recurring goals are pre-loaded',
+        description: 'Six one-time and recurring goals are pre-loaded.',
         accentKey: 'indigo',
       },
     ],

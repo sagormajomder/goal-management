@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Goal Management</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #141d31;
+      --border: #24324f;
+      --text: #f8fafc;
+      --muted: #9fb0c7;
+      --accent: #818cf8;
+      --cyan: #22d3ee;
+      --green: #34d399;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      padding: 32px 16px 64px;
+    }
+    main {
+      max-width: 780px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 32px 28px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--green);
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: 999px;
+      padding: 4px 12px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      line-height: 1.25;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 24px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    h2 {
+      margin-top: 28px;
+      margin-bottom: 10px;
+      font-size: 19px;
+      color: var(--cyan);
+    }
+    p, li {
+      color: var(--muted);
+      font-size: 15px;
+    }
+    strong { color: var(--text); }
+    ul { padding-left: 20px; }
+    .callout {
+      background: rgba(79, 70, 229, 0.12);
+      border: 1px solid rgba(129, 140, 248, 0.35);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin: 18px 0;
+      color: var(--text);
+      font-size: 15px;
+    }
+    code {
+      background: #1b253d;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 13px;
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <span class="badge">100% Local-First Privacy</span>
+    <h1>Privacy Policy for Goal Management</h1>
+    <div class="meta">
+      <strong>Effective Date:</strong> December 5, 2026 &nbsp;•&nbsp;
+      <strong>Package:</strong> <code>com.sagormajomder.goalmanagement</code> &nbsp;•&nbsp;
+      <strong>Developer:</strong> Sagor Majomder
+    </div>
+
+    <p>
+      Goal Management is built with a <strong>100% local-first, privacy-first</strong> architecture.
+      You can track your goals, recurring habits, completion analytics, custom categories, and reminders
+      without creating an account or sharing personal information.
+    </p>
+
+    <div class="callout">
+      <strong>Summary:</strong> Goal Management does not collect, transmit, sell, or share any personal data with third parties.
+    </div>
+
+    <h2>1. Information Storage &amp; Collection</h2>
+    <p>All data you create in Goal Management is stored <strong>exclusively on your device</strong> in local application storage (<code>AsyncStorage</code>), including:</p>
+    <ul>
+      <li>Goal titles, descriptions/notes, priority levels, categories, and recurring flags</li>
+      <li>Completion dates, timestamps, and streak statistics</li>
+      <li>Custom category names, colors, icons, and emojis</li>
+      <li>Reminder schedules and optional reminder notes</li>
+      <li>App preferences such as theme mode (System, Light, or Dark) and onboarding state</li>
+    </ul>
+    <p>Goal Management does <strong>not</strong> require sign-up, does <strong>not</strong> include ads or third-party analytics/tracking SDKs, and does <strong>not</strong> upload your data to external servers.</p>
+
+    <h2>2. Device Permissions</h2>
+    <ul>
+      <li><strong>Notifications (<code>POST_NOTIFICATIONS</code>):</strong> Used strictly to deliver local goal and habit reminders you configure. Remote push notifications are disabled.</li>
+      <li><strong>Boot Completed Receiver (<code>RECEIVE_BOOT_COMPLETED</code>):</strong> Used by the local notification system to restore scheduled on-device reminders after your device restarts.</li>
+    </ul>
+    <p>You can revoke notification permissions anytime in your device settings without losing access to your goals or analytics.</p>
+
+    <h2>3. Data Retention &amp; Deletion</h2>
+    <p>You maintain full control over your data. You can delete individual goals, completion logs, or custom categories inside the app at any time, or erase all stored data permanently by clearing app storage in device settings or uninstalling the app.</p>
+
+    <h2>4. Third-Party Services &amp; Children's Privacy</h2>
+    <p>Goal Management does not integrate third-party advertising networks, social sign-in providers, or analytics trackers, and does not knowingly or unknowingly collect personal information from anyone, including children under 13.</p>
+
+    <h2>5. Changes to This Policy</h2>
+    <p>If future versions introduce optional cloud features or changes to data handling, this Privacy Policy will be updated before release with a revised effective date.</p>
+
+    <h2>6. Contact</h2>
+    <p>For questions about this Privacy Policy, contact <strong>Sagor Majomder</strong> at: <code>[Insert Your Play Console Support Email Here]</code></p>
+  </main>
+</body>
+</html>

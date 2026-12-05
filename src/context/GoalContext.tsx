@@ -1,5 +1,7 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { parseValidDate, toLocalDateKey } from '../utils/dateUtils';
 import {
   CategoryIconType,
   isEmojiIcon,
@@ -93,13 +95,25 @@ const STREAK_STORAGE_KEY = '@longest_streak_val_v2';
 const DEFAULT_GOALS_SEEDED_KEY = '@default_goals_seeded_v1';
 const INSTALL_DATE_KEY = '@app_install_date_v1';
 
-// Get local date string YYYY-MM-DD
-const getLocalDateString = (isoString?: string) => {
-  const date = isoString ? new Date(isoString) : new Date();
-  const offset = date.getTimezoneOffset();
-  const localDate = new Date(date.getTime() - (offset * 60 * 1000));
-  return localDate.toISOString().split('T')[0];
+// Get local date string YYYY-MM-DD safely
+const getLocalDateString = (isoString?: string): string | null => {
+  if (!isoString) return toLocalDateKey(new Date());
+  const parsed = parseValidDate(isoString);
+  return parsed ? toLocalDateKey(parsed) : null;
 };
+
+const safeParseArray = <T,>(raw: string | null): T[] | null => {
+  if (raw === null) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as T[]) : null;
+  } catch {
+    return null;
+  }
+};
+
+const createUniqueId = (prefix = ''): string =>
+  `${prefix}${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
 
 const DEFAULT_CATEGORIES: Category[] = [
   { id: 'personal', label: 'Personal', icon: 'person-outline', color: '#a855f7' },
@@ -114,6 +128,13 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [currentStreak, setCurrentStreak] = useState<number>(0);
   const [longestStreak, setLongestStreak] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
+  const longestStreakRef = useRef<number>(0);
+  const lastSyncedDateRef = useRef<string>(toLocalDateKey(new Date()));
+  const goalsRef = useRef<Goal[]>([]);
+
+  useEffect(() => {
+    goalsRef.current = goals;
+  }, [goals]);
 
   // Load database items on mount
   useEffect(() => {
@@ -134,19 +155,19 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
           AsyncStorage.getItem(INSTALL_DATE_KEY),
         ]);
 
-        let loadedCategories: Category[] = DEFAULT_CATEGORIES;
-        if (storedCategories) {
-          loadedCategories = JSON.parse(storedCategories);
-          setCategories(loadedCategories);
+        const parsedCategories = safeParseArray<Category>(storedCategories);
+        if (parsedCategories && parsedCategories.length > 0) {
+          setCategories(parsedCategories);
         }
 
         let loadedGoals: Goal[] = [];
-        const todayStr = getLocalDateString();
+        const todayStr = toLocalDateKey(new Date());
+        lastSyncedDateRef.current = todayStr;
+        const parsedGoals = safeParseArray<Goal>(storedGoals);
 
-        if (storedGoals !== null) {
-          loadedGoals = JSON.parse(storedGoals);
+        if (parsedGoals !== null) {
           // For recurring goals, dynamically evaluate if completed today
-          loadedGoals = loadedGoals.map(g => {
+          loadedGoals = parsedGoals.map(g => {
             if (g.isRecurring) {
               const doneToday = g.completedDates?.some(d => getLocalDateString(d) === todayStr);
               return { ...g, completed: !!doneToday };
@@ -158,7 +179,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (hasSeededDefaults !== 'true') {
             await AsyncStorage.setItem(DEFAULT_GOALS_SEEDED_KEY, 'true');
           }
-        } else if (hasSeededDefaults !== 'true') {
+        } else if (storedGoals === null && hasSeededDefaults !== 'true') {
           // First-time install: seed starter one-time & recurring goals dated to install day
           const installDate = storedInstallDate ? new Date(storedInstallDate) : new Date();
           const validInstallDate = Number.isNaN(installDate.getTime())
@@ -174,11 +195,14 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ]);
         }
 
-        if (storedLongest) {
-          setLongestStreak(parseInt(storedLongest, 10));
+        const parsedLongest = storedLongest ? parseInt(storedLongest, 10) : 0;
+        const safeLongest = Number.isFinite(parsedLongest) ? parsedLongest : 0;
+        if (safeLongest > 0) {
+          longestStreakRef.current = safeLongest;
+          setLongestStreak(safeLongest);
         }
 
-        calculateStreak(loadedGoals, storedLongest ? parseInt(storedLongest, 10) : 0);
+        calculateStreak(loadedGoals, safeLongest);
       } catch (error) {
         console.error('Failed to load data:', error);
       } finally {
@@ -189,6 +213,28 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     loadData();
   }, []);
 
+  // Refresh recurring goal daily status & streaks when app resumes on a new calendar day
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState !== 'active') return;
+      const todayStr = toLocalDateKey(new Date());
+      if (todayStr === lastSyncedDateRef.current) return;
+
+      lastSyncedDateRef.current = todayStr;
+      const refreshedGoals = goalsRef.current.map((g) => {
+        if (!g.isRecurring) return g;
+        const doneToday = Boolean(
+          g.completedDates?.some((d) => getLocalDateString(d) === todayStr),
+        );
+        return { ...g, completed: doneToday };
+      });
+      setGoals(refreshedGoals);
+      calculateStreak(refreshedGoals, longestStreakRef.current);
+    });
+
+    return () => subscription.remove();
+  }, []);
+
   // Compute timezone-safe streak based on completion calendar dates
   const calculateStreak = (allGoals: Goal[], currentMaxLongest: number) => {
     const completedDates = new Set<string>();
@@ -196,7 +242,8 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     allGoals.forEach(g => {
       if (g.completedDates) {
         g.completedDates.forEach(d => {
-          completedDates.add(getLocalDateString(d));
+          const dateKey = getLocalDateString(d);
+          if (dateKey) completedDates.add(dateKey);
         });
       }
     });
@@ -206,11 +253,11 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
-    const todayStr = getLocalDateString();
+    const todayStr = toLocalDateKey(new Date());
     
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = getLocalDateString(yesterday.toISOString());
+    const yesterdayStr = toLocalDateKey(yesterday);
 
     const hasCompletedToday = completedDates.has(todayStr);
     const hasCompletedYesterday = completedDates.has(yesterdayStr);
@@ -221,14 +268,14 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     let streakCount = 0;
-    let checkDate = new Date();
+    const checkDate = new Date();
     
     if (!hasCompletedToday && hasCompletedYesterday) {
       checkDate.setDate(checkDate.getDate() - 1);
     }
 
     while (true) {
-      const checkStr = getLocalDateString(checkDate.toISOString());
+      const checkStr = toLocalDateKey(checkDate);
       if (completedDates.has(checkStr)) {
         streakCount++;
         checkDate.setDate(checkDate.getDate() - 1);
@@ -239,16 +286,18 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     setCurrentStreak(streakCount);
 
-    if (streakCount > currentMaxLongest) {
+    const bestMax = Math.max(currentMaxLongest, longestStreakRef.current);
+    if (streakCount > bestMax) {
+      longestStreakRef.current = streakCount;
       setLongestStreak(streakCount);
-      AsyncStorage.setItem(STREAK_STORAGE_KEY, streakCount.toString());
+      AsyncStorage.setItem(STREAK_STORAGE_KEY, streakCount.toString()).catch(() => {});
     }
   };
 
   const updateGoalsState = async (newGoals: Goal[]) => {
     setGoals(newGoals);
     await AsyncStorage.setItem(GOALS_STORAGE_KEY, JSON.stringify(newGoals));
-    calculateStreak(newGoals, longestStreak);
+    calculateStreak(newGoals, longestStreakRef.current);
   };
 
   const getCategoryLabel = (categoryId: string) =>
@@ -273,7 +322,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     reminder?: GoalReminder,
   ): Promise<GoalMutationResult> => {
     const baseGoal: Goal = {
-      id: Math.random().toString(36).substring(2, 9),
+      id: createUniqueId(),
       title: title.trim(),
       description: description.trim(),
       completed: false,
@@ -537,7 +586,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const normalizedColor = normalizeHexColor(color) ?? color;
 
     const newCategory: Category = {
-      id: `cat_${Math.random().toString(36).substring(2, 9)}`,
+      id: createUniqueId('cat_'),
       label: label.trim(),
       icon,
       iconType: resolvedIconType,
