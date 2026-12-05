@@ -1,184 +1,179 @@
-# Goal Management 🚀
+# Goal Management
 
-<a id="overview"></a>
-A premium, highly-gamified application designed to help users establish habits, manage short-term actions, and track long-term goals. Built with a sleek, futuristic **Deep Space Dark** aesthetic, this app blends productivity tracking with game-like reward mechanics (such as streak tracking, visual activity timelines, and real-time completion analytics).
+> A local-first Expo app for one-time goals, recurring habits, streaks, reminders, and private JSON backups.
 
-## Table of Contents
+Goal Management helps people turn daily intentions into visible momentum. It combines a focused dashboard with goal history, completion analytics, configurable local reminders, and a data model that stays on the device—no account, cloud sync, ads, or analytics SDK required.
 
-- [Overview](#overview)
-- [Features](#features)
-  - [Gamified Streak Tracker](#gamified-streak-tracker)
-  - [High-Fidelity Analytics](#high-fidelity-analytics)
-  - [Focus Board](#focus-board)
-  - [Advanced Goal Customization & Categories](#advanced-goal-customization)
-  - [Recurring Habits vs. Standard Tasks](#recurring-vs-standard)
-- [Architecture & Tech Stack](#architecture-tech-stack)
-- [Design System (Theme.ts)](#design-system)
-- [Directory Structure](#directory-structure)
-- [Getting Started](#getting-started)
-- [Data Models & Context](#data-models-and-context)
+![Goal Management dashboard](landing-page/assets/screen-01-dashboard.webp)
+
+## Table of contents
+
+- [Highlights](#highlights)
+- [Product tour](#product-tour)
+- [Tech stack](#tech-stack)
+- [Requirements](#requirements)
+- [Run locally](#run-locally)
+- [Notifications and platform behavior](#notifications-and-platform-behavior)
+- [Data and privacy](#data-and-privacy)
+- [Backup format](#backup-format)
+- [Project structure](#project-structure)
+- [Core data model](#core-data-model)
+- [Build profiles](#build-profiles)
+- [Contributing](#contributing)
 - [License](#license)
 
-<a id="features"></a>
+## Highlights
 
-## 🌟 Features Overview
+- Create **one-time goals** for milestones and **recurring goals** for habits that reset each day while retaining their completion history.
+- See daily completion progress, total/completed/pending counts, a 7-day activity view, current streak, and longest streak.
+- Keep attention on the three highest-priority pending items in the Dashboard's Focus Board.
+- Browse every goal, search title or notes, filter by All/Pending/Completed, and sort by newest or priority.
+- Open a goal for a completion calendar, 7/30/365-day activity counts, and timestamped completion logs grouped by week or month.
+- Categorize work with the built-in Personal, Work, Health, and Finance categories—or create custom categories with Ionicons or emoji and a custom color. Removing a custom category safely moves its goals to Personal.
+- Set optional local reminders for a single date, every day, selected weekdays, or a monthly date; notification taps open the matching goal.
+- Switch between system, light, and dark appearance.
+- Export, share, preview, merge, or replace a versioned JSON backup containing goals, logs, categories, reminders, streak record, and theme preference.
 
-<a id="gamified-streak-tracker"></a>
+## Product tour
 
-### 1. ⚡ Gamified Streak Tracker
+| Dashboard                                                  | Goal library                                               | Goal details                                                        |
+| ---------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------- |
+| ![Dashboard](landing-page/assets/screen-01-dashboard.webp) | ![All goals](landing-page/assets/screen-02-all-goals.webp) | ![Completion calendar](landing-page/assets/screen-03-calendar.webp) |
 
-Keep your momentum alive! The dashboard features an active daily streak system:
+| Reminders                                                  | Custom categories                                            | Settings and backup                                             |
+| ---------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------- |
+| ![Reminders](landing-page/assets/screen-04-reminders.webp) | ![Categories](landing-page/assets/screen-05-categories.webp) | ![Settings](landing-page/assets/screen-07-settings-backup.webp) |
 
-- **Intense Flame Orange Glow:** Represents your active consecutive completion days.
-- **7-Day Activity Matrix:** A visual grid showing the last 7 calendar days with dynamic states—ticks for successful days, glowing pulses for today's focus, and empty slots for remaining goals.
-- **Trophy System:** Automatically calculates and displays your **Longest Streak** all-time using local storage.
+## Tech stack
 
-<a id="high-fidelity-analytics"></a>
+| Area          | Choice                                                               |
+| ------------- | -------------------------------------------------------------------- |
+| App framework | Expo SDK 58, React Native 0.88, React 19                             |
+| Navigation    | Expo Router (file-based routes)                                      |
+| Language      | TypeScript with strict mode                                          |
+| Persistence   | `@react-native-async-storage/async-storage`                          |
+| Notifications | `expo-notifications` local notifications                             |
+| Import/export | `expo-file-system`, `expo-document-picker`, `expo-sharing`           |
+| UI            | React Native, `react-native-svg`, Expo Ionicons                      |
+| Builds        | EAS Build configuration for development, APK preview, and production |
 
-### 2. 📊 High-Fidelity Analytics
+## Requirements
 
-- **Interactive Progress Rings:** A custom-rendered SVG circular indicator representing your daily completion percentage in real-time.
-- **Metrics Grid:** Quick-glance metrics for **Total Goals**, **Completed**, and **Pending** items.
+- Node.js (use a current LTS release)
+- pnpm, recommended because this repository includes `pnpm-lock.yaml`
+- For Android native builds: Android Studio, an emulator or device, and the Android SDK
+- For iOS native builds: macOS with Xcode
+- [Expo Go](https://expo.dev/go) is convenient for an initial device preview; use a development build when a native capability requires it.
 
-<a id="focus-board"></a>
+## Run locally
 
-### 3. 🎯 Focus Board
+```bash
+pnpm install
+pnpm start
+```
 
-- A minimalist section showing the top three pending goals to reduce cognitive overload.
-- Toggle-complete buttons let you tick goals off directly from the home feed without jumping between views.
+From the Expo terminal, press:
 
-<a id="advanced-goal-customization"></a>
+- `a` to open Android
+- `i` to open the iOS Simulator (macOS)
+- `w` to start the web version
 
-### 4. 🗂️ Advanced Goal Customization & Categories
+Other useful commands:
 
-- **Prioritization:** Assign goals `Low`, `Medium`, or `High` priority, color-coded instantly in the interface.
-- **Smart Category Management:** Group goals into default categories (`Personal`, `Work`, `Health`, `Finance`) or create your own custom categories with personalized names, color palettes, and any icon from the **Ionicons** suite.
-- **Cascading Deletion Safe-guards:** Deleting a custom category automatically re-routes its active goals to the `Personal` fallback category to protect your data.
+```bash
+pnpm android    # Build and run the native Android project
+pnpm ios        # Build and run the native iOS project (macOS)
+pnpm web        # Start Expo for web
+pnpm lint       # Run Expo's lint command
+```
 
-<a id="recurring-vs-standard"></a>
+`npm install` and the equivalent `npm run <script>` commands also work, but pnpm is the lockfile-backed workflow used by the repository.
 
-### 5. 🔄 Recurring Habits vs. Standard Tasks
+## Notifications and platform behavior
 
-- **Standard Tasks:** Simple one-off actions that mark as completed permanently.
-- **Recurring Goals:** Dynamically reset daily! Complete them multiple times, and the app will track historical timestamps, daily completion statuses, and overall trends.
-- **Timelined Logs:** View a comprehensive feed of every single completion event for each goal (complete with date & exact hour/minute). The app supports removing individual logging mistakes.
+Reminders are scheduled locally by the operating system. The app requests notification permission only when it is needed, configures the Android `goal-reminders` channel, and cancels a one-time goal's pending reminder when that goal is completed. Reopening the goal schedules it again when applicable.
 
-<a id="architecture-tech-stack"></a>
+Notifications are not supported in the web implementation, so reminder creation there is saved without a system notification. Goals, categories, themes, and backup operations remain local to the app. Notification delivery and timing are ultimately controlled by device settings and the operating system.
 
-## 🛠️ Architecture & Tech Stack
+## Data and privacy
 
-- **Framework:** [Expo v58.0.0](https://docs.expo.dev/) (React Native)
-- **Navigation:** [Expo Router v2](https://docs.expo.dev/router/introduction/)
-- **Data Persistence:** [@react-native-async-storage/async-storage v2](https://github.com/react-native-async-storage/async-storage)
-- **Animation & Visuals:** `react-native-reanimated`, custom HSL tailored gradients, and premium custom shadows (`Theme.ts`)
-- **Icons:** `@expo/vector-icons` (Ionicons)
-- **Language:** TypeScript
+All operational data is stored locally with AsyncStorage:
 
-<a id="design-system"></a>
+- goals, descriptions, priorities, categories, completion timestamps, and reminder configuration;
+- current/longest streak state and first-run starter goals;
+- onboarding and theme preferences.
 
-## 🌌 The Design System (`Theme.ts`)
+The app has no sign-in, backend, analytics, advertising, or remote push-notification service. A backup only leaves the device when the user explicitly saves, shares, or imports a JSON file. Treat exported backup files as private because they contain the goal data described above.
 
-The app uses a carefully curated **Deep Space Dark** palette to provide an immersive and modern visual experience:
+For the published policy, see [the privacy policy](assets/play-store-listing/docs/privacy-policy.md).
 
-- **Background:** `#090d16` (Deep Space Dark)
-- **Card Elements:** `#131b2e` (Slate Card) & `rgba(19, 27, 46, 0.75)` (Glassmorphism card overlays)
-- **Primary Brand Glow:** `#6366f1` (Indigo 500)
-- **Vibrant Accent Glow:** `#06b6d4` (Cyan 500)
-- **Flame Accent:** `#ff6b00` (Intense Orange) / `#ff9e00` (Yellow-Orange Glow)
+## Backup format
 
-<a id="directory-structure"></a>
+Backups are JSON documents identified as `goal-management-backup` and currently use schema version `1`. Imports validate the format and normalize supported data before offering either:
 
-## 📁 Directory Structure
+- **Merge** — add non-duplicate goals and categories to existing data.
+- **Replace** — replace the app's goals and categories with the imported data.
+
+The import preview reports what will be restored. Custom categories referenced by imported goals are preserved where valid; unavailable category references fall back to Personal.
+
+## Project structure
 
 ```text
-├── assets/                  # App icon, splash screens, and static images
+.
 ├── src/
-│   ├── app/                 # Expo Router file-based screens
-│   │   ├── _layout.tsx      # Main application entry point & Provider wrapper
-│   │   ├── (tabs)/          # Tab navigation directory
-│   │   │   ├── _layout.tsx  # Bottom tab controller styling
-│   │   │   ├── index.tsx    # Gamified Dashboard / Stats
-│   │   │   ├── all.tsx      # Goals library with Search, Filter & Sort
-│   │   │   └── add.tsx      # Interactive Add Goal Form
-│   │   └── goal/
-│   │       └── [id].tsx     # In-depth Goal Analytics & Completion Logs
-│   ├── components/          # Reusable UI widgets
-│   │   ├── CircularProgress.tsx  # Custom SVG progress tracker
-│   │   ├── GoalEditModal.tsx     # Animated goal properties modal
-│   │   └── Theme.ts         # Central design tokens & shadows
-│   └── context/
-│       └── GoalContext.tsx  # Core state machine, CRUD operations, & streak logic
-├── package.json             # NPM package scripts & dependencies
-└── tsconfig.json            # TypeScript configuration compiler flags
+│   ├── app/                    # Expo Router routes: tabs, goal detail, edit, onboarding
+│   ├── components/             # Forms, calendar, reminder, category, and feedback UI
+│   ├── context/                # Goal state, theme preference, notification feedback
+│   ├── data/                   # First-launch starter goals and onboarding slides
+│   ├── types/                  # Shared reminder types
+│   └── utils/                  # Dates, reminders, category display, backups, onboarding storage
+├── assets/                     # App imagery and Play Store listing assets
+├── landing-page/               # Static promotional landing page
+├── plugins/                    # Expo config plugin(s)
+├── app.json                    # Expo app configuration and native plugin settings
+├── eas.json                    # EAS build profiles
+└── package.json                # Scripts and dependencies
 ```
 
-<a id="getting-started"></a>
+## Core data model
 
-## 🚀 Getting Started
-
-Follow these steps to set up and run the project locally on your system:
-
-### 1. Prerequisites
-
-Ensure you have [Node.js](https://nodejs.org/) installed. We recommend installing the [Expo Go](https://expo.dev/go) app on your physical iOS or Android device for instant previewing.
-
-### 2. Installation
-
-Clone the repository and install all dependencies:
-
-```bash
-npm install
-```
-
-### 3. Start Development Server
-
-Launch the Expo development server:
-
-```bash
-npm run start
-```
-
-### 4. Running on Emulators or Devices
-
-- **Physical Device:** Scan the QR code printed in the terminal using your phone's camera (iOS) or the Expo Go App (Android).
-- **Android Emulator:** Press `a` in the terminal to launch on an active Android Studio emulator.
-- **iOS Simulator:** Press `i` in the terminal to launch on an Apple Xcode simulator.
-- **Web Browser:** Press `w` to spin up the web-compatible dashboard in your browser.
-
-<a id="data-models-and-context"></a>
-
-## 💾 Data Models & Context
-
-### Goal Interface
-
-```typescript
-export interface Goal {
+```ts
+interface Goal {
   id: string;
   title: string;
   description: string;
-  completed: boolean; // For standard: boolean. For recurring: dynamically calculated as "completed today"
+  completed: boolean;
   priority: 'low' | 'medium' | 'high';
-  category: string; // ID of the Category
-  createdAt: string; // ISO string
-  isRecurring: boolean; // Habit vs Task flag
-  completedDates: string[]; // ISO timestamps of completions history
+  category: string;
+  createdAt: string;
+  isRecurring: boolean;
+  hasRecurringHistory?: boolean;
+  completedDates: string[];
+  reminder?: GoalReminder;
 }
-```
 
-### Category Interface
-
-```typescript
-export interface Category {
+interface Category {
   id: string;
   label: string;
-  icon: string; // Ionicons glyph name
-  color: string; // Custom color hex
-  isCustom?: boolean; // Distinguishes system categories from user categories
+  icon: string;
+  iconType?: 'ionicon' | 'emoji';
+  color: string;
+  isCustom?: boolean;
 }
 ```
 
-<a id="license"></a>
+For recurring goals, `completed` represents whether the goal was completed on the current local calendar day; `completedDates` keeps the full timestamp history. Streak calculations also use local calendar dates to avoid UTC-boundary errors.
 
-## 🔒 License
+## Build profiles
 
-This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
+[`eas.json`](eas.json) defines three EAS profiles:
+
+- `development`: internal distribution with a development client
+- `preview`: internal Android APK
+- `production`: auto-incremented production builds
+
+Configure your Expo/EAS credentials before creating or submitting a distributable build. The Android application identifier is `com.sagormajomder.goalmanagement`.
+
+## License
+
+Released under the [MIT License](LICENSE).
