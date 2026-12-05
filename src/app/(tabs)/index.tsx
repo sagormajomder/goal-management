@@ -1,21 +1,23 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   Pressable,
-  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Theme } from '../../components/Theme';
+import { AppTheme } from '../../components/Theme';
 import { useGoals } from '../../context/GoalContext';
+import { useTheme } from '../../context/ThemeContext';
 import { CircularProgress } from '../../components/CircularProgress';
 import { formatReminderCompact } from '../../utils/reminderFormatting';
 
 export default function DashboardScreen() {
   const { goals, currentStreak, longestStreak, toggleComplete } = useGoals();
+  const { theme } = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useRouter();
 
   const totalGoals = goals.length;
@@ -79,7 +81,7 @@ export default function DashboardScreen() {
           onPress={() => router.push('/all' as any)}
           style={({ pressed }) => [styles.avatarButton, pressed && { opacity: 0.8 }]}
         >
-          <Ionicons name="person-circle-outline" size={36} color={Theme.colors.secondaryGlow} />
+          <Ionicons name="person-circle-outline" size={36} color={theme.colors.secondaryGlow} />
         </Pressable>
       </View>
 
@@ -91,10 +93,10 @@ export default function DashboardScreen() {
               <Ionicons 
                 name="flame" 
                 size={28} 
-                color={currentStreak > 0 ? Theme.colors.streak : Theme.colors.textMuted} 
+                color={currentStreak > 0 ? theme.colors.streak : theme.colors.textMuted} 
               />
             </View>
-            <View>
+            <View style={styles.streakTitleTextWrap}>
               <Text style={styles.streakCardTitle}>Daily Streak</Text>
               <Text style={styles.streakCardSubtitle}>Complete goals daily to build your flame</Text>
             </View>
@@ -128,7 +130,7 @@ export default function DashboardScreen() {
                   ]}
                 >
                   {isCompleted ? (
-                    <Ionicons name="checkmark-sharp" size={12} color="#000" />
+                    <Ionicons name="checkmark-sharp" size={12} color="#ffffff" />
                   ) : isToday ? (
                     <View style={styles.todayPulse} />
                   ) : null}
@@ -139,9 +141,9 @@ export default function DashboardScreen() {
         </View>
 
         <View style={styles.streakFooter}>
-          <Ionicons name="trophy-outline" size={14} color={Theme.colors.warning} />
+          <Ionicons name="trophy-outline" size={14} color={theme.colors.warning} />
           <Text style={styles.longestStreakText}>
-            Longest Streak: <Text style={{ fontWeight: Theme.fonts.weight.bold, color: Theme.colors.text }}>{longestStreak} days</Text>
+            Longest Streak: <Text style={{ fontWeight: theme.fonts.weight.bold, color: theme.colors.text }}>{longestStreak} days</Text>
           </Text>
         </View>
       </View>
@@ -157,8 +159,8 @@ export default function DashboardScreen() {
               size={120}
               strokeWidth={12}
               progress={completionRate}
-              primaryColor={Theme.colors.secondaryGlow}
-              backgroundColor={Theme.colors.border}
+              primaryColor={theme.colors.secondaryGlow}
+              backgroundColor={theme.colors.border}
             >
               <Text style={styles.chartPercentage}>{percentage}%</Text>
               <Text style={styles.chartLabel}>Done</Text>
@@ -168,7 +170,7 @@ export default function DashboardScreen() {
           {/* Detailed Statistics Grid */}
           <View style={styles.statsGrid}>
             <View style={styles.statBox}>
-              <View style={[styles.statDot, { backgroundColor: Theme.colors.secondary }]} />
+              <View style={[styles.statDot, { backgroundColor: theme.colors.secondary }]} />
               <View>
                 <Text style={styles.statVal}>{totalGoals}</Text>
                 <Text style={styles.statName}>Total Goals</Text>
@@ -176,7 +178,7 @@ export default function DashboardScreen() {
             </View>
 
             <View style={styles.statBox}>
-              <View style={[styles.statDot, { backgroundColor: Theme.colors.success }]} />
+              <View style={[styles.statDot, { backgroundColor: theme.colors.success }]} />
               <View>
                 <Text style={styles.statVal}>{completedGoals}</Text>
                 <Text style={styles.statName}>Completed</Text>
@@ -184,7 +186,7 @@ export default function DashboardScreen() {
             </View>
 
             <View style={styles.statBox}>
-              <View style={[styles.statDot, { backgroundColor: Theme.colors.warning }]} />
+              <View style={[styles.statDot, { backgroundColor: theme.colors.warning }]} />
               <View>
                 <Text style={styles.statVal}>{pendingGoals}</Text>
                 <Text style={styles.statName}>Pending</Text>
@@ -205,7 +207,7 @@ export default function DashboardScreen() {
 
         {todayFocus.length > 0 ? (
           todayFocus.map((goal) => {
-            const priorityColor = Theme.colors.priority[goal.priority];
+            const priorityColor = theme.colors.priority[goal.priority];
             return (
               <View
                 key={goal.id}
@@ -238,7 +240,7 @@ export default function DashboardScreen() {
                         <Ionicons
                           name="notifications-outline"
                           size={11}
-                          color={Theme.colors.primaryGlow}
+                          color={theme.colors.primaryGlow}
                         />
                         <Text style={styles.focusReminderText} numberOfLines={1}>
                           {formatReminderCompact(goal.reminder)}
@@ -252,14 +254,14 @@ export default function DashboardScreen() {
                   onPress={() => toggleComplete(goal.id)}
                   style={({ pressed }) => [styles.focusCheckCircle, pressed && { opacity: 0.6 }]}
                 >
-                  <Ionicons name="square-outline" size={22} color={Theme.colors.textMuted} />
+                  <Ionicons name="square-outline" size={22} color={theme.colors.textMuted} />
                 </Pressable>
               </View>
             );
           })
         ) : (
           <View style={styles.emptyFocusCard}>
-            <Ionicons name="checkmark-done-circle-outline" size={40} color={Theme.colors.success} />
+            <Ionicons name="checkmark-done-circle-outline" size={40} color={theme.colors.success} />
             <Text style={styles.emptyFocusTitle}>All Caught Up!</Text>
             <Text style={styles.emptyFocusSubtitle}>
               {totalGoals === 0 
@@ -281,10 +283,10 @@ export default function DashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Theme.colors.background,
+    backgroundColor: theme.colors.background,
   },
   scrollContainer: {
     padding: 16,
@@ -297,45 +299,50 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   dateText: {
-    fontSize: Theme.fonts.size.sm,
-    color: Theme.colors.textSecondary,
-    fontWeight: Theme.fonts.weight.medium,
+    fontSize: theme.fonts.size.sm,
+    color: theme.colors.textSecondary,
+    fontWeight: theme.fonts.weight.medium,
   },
   greetingText: {
-    fontSize: Theme.fonts.size.xxl,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.xxl,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
     marginTop: 2,
   },
   avatarButton: {
     padding: 4,
   },
   streakCard: {
-    backgroundColor: Theme.colors.card,
-    borderRadius: Theme.radius.lg,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     padding: 20,
     marginBottom: 20,
-    ...Theme.shadows.subtle,
+    ...theme.shadows.subtle,
   },
   streakHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
     borderBottomWidth: 1,
-    borderBottomColor: Theme.colors.border,
+    borderBottomColor: theme.colors.border,
     paddingBottom: 16,
   },
   streakTitleContainer: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
+  streakTitleTextWrap: {
+    flex: 1,
+  },
   flameCircle: {
     width: 46,
     height: 46,
-    borderRadius: Theme.radius.round,
+    borderRadius: theme.radius.round,
     backgroundColor: 'rgba(255, 107, 0, 0.1)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -343,33 +350,36 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 107, 0, 0.2)',
   },
   streakCardTitle: {
-    fontSize: Theme.fonts.size.md,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.md,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
   },
   streakCardSubtitle: {
-    fontSize: Theme.fonts.size.xs,
-    color: Theme.colors.textSecondary,
+    fontSize: theme.fonts.size.xs,
+    color: theme.colors.textSecondary,
     marginTop: 2,
   },
   streakCountContainer: {
+    flexShrink: 0,
+    minWidth: 44,
     alignItems: 'center',
   },
   streakNumber: {
-    fontSize: Theme.fonts.size.huge,
-    fontWeight: Theme.fonts.weight.black,
-    color: Theme.colors.textMuted,
+    fontSize: theme.fonts.size.huge,
+    fontWeight: theme.fonts.weight.black,
+    color: theme.colors.textMuted,
+    lineHeight: 40,
   },
   streakNumberActive: {
-    color: Theme.colors.streak,
-    textShadowColor: Theme.colors.streakGlow,
+    color: theme.colors.streak,
+    textShadowColor: theme.colors.streakGlow,
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 8,
   },
   streakDaysLabel: {
     fontSize: 9,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.textSecondary,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.textSecondary,
     letterSpacing: 1,
   },
   weekContainer: {
@@ -379,41 +389,42 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   dayCol: {
+    flex: 1,
     alignItems: 'center',
     gap: 8,
   },
   dayLabel: {
-    fontSize: Theme.fonts.size.xs,
-    color: Theme.colors.textMuted,
-    fontWeight: Theme.fonts.weight.medium,
+    fontSize: theme.fonts.size.xs,
+    color: theme.colors.textMuted,
+    fontWeight: theme.fonts.weight.medium,
   },
   dayLabelToday: {
-    color: Theme.colors.secondaryGlow,
-    fontWeight: Theme.fonts.weight.bold,
+    color: theme.colors.secondaryGlow,
+    fontWeight: theme.fonts.weight.bold,
   },
   dayIndicator: {
     width: 28,
     height: 28,
-    borderRadius: Theme.radius.round,
-    backgroundColor: 'rgba(30, 41, 75, 0.4)',
+    borderRadius: theme.radius.round,
+    backgroundColor: theme.colors.surfaceSubtle,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     justifyContent: 'center',
     alignItems: 'center',
   },
   dayIndicatorCompleted: {
-    backgroundColor: Theme.colors.streak,
-    borderColor: Theme.colors.streakGlow,
-    ...Theme.shadows.glowFlame,
+    backgroundColor: theme.colors.streak,
+    borderColor: theme.colors.streakGlow,
+    ...theme.shadows.glowFlame,
   },
   dayIndicatorToday: {
-    borderColor: Theme.colors.secondaryGlow,
+    borderColor: theme.colors.secondaryGlow,
   },
   todayPulse: {
     width: 8,
     height: 8,
-    borderRadius: Theme.radius.round,
-    backgroundColor: Theme.colors.secondaryGlow,
+    borderRadius: theme.radius.round,
+    backgroundColor: theme.colors.secondaryGlow,
   },
   streakFooter: {
     flexDirection: 'row',
@@ -423,25 +434,25 @@ const styles = StyleSheet.create({
     marginTop: 18,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(30, 41, 75, 0.4)',
+    borderTopColor: theme.colors.border,
   },
   longestStreakText: {
-    fontSize: Theme.fonts.size.xs,
-    color: Theme.colors.textSecondary,
+    fontSize: theme.fonts.size.xs,
+    color: theme.colors.textSecondary,
   },
   statsCard: {
-    backgroundColor: Theme.colors.card,
-    borderRadius: Theme.radius.lg,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     padding: 20,
     marginBottom: 20,
-    ...Theme.shadows.subtle,
+    ...theme.shadows.subtle,
   },
   cardSectionTitle: {
-    fontSize: Theme.fonts.size.lg,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.lg,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
     marginBottom: 16,
   },
   statsRow: {
@@ -456,14 +467,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chartPercentage: {
-    fontSize: Theme.fonts.size.xl,
-    fontWeight: Theme.fonts.weight.black,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.xl,
+    fontWeight: theme.fonts.weight.black,
+    color: theme.colors.text,
   },
   chartLabel: {
     fontSize: 10,
-    color: Theme.colors.textSecondary,
-    fontWeight: Theme.fonts.weight.medium,
+    color: theme.colors.textSecondary,
+    fontWeight: theme.fonts.weight.medium,
     textTransform: 'uppercase',
     marginTop: 2,
   },
@@ -479,16 +490,16 @@ const styles = StyleSheet.create({
   statDot: {
     width: 8,
     height: 8,
-    borderRadius: Theme.radius.round,
+    borderRadius: theme.radius.round,
   },
   statVal: {
-    fontSize: Theme.fonts.size.md,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.md,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
   },
   statName: {
-    fontSize: Theme.fonts.size.xs,
-    color: Theme.colors.textSecondary,
+    fontSize: theme.fonts.size.xs,
+    color: theme.colors.textSecondary,
     marginTop: 1,
   },
   focusSection: {
@@ -501,21 +512,21 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   viewAllLink: {
-    fontSize: Theme.fonts.size.sm,
-    color: Theme.colors.secondaryGlow,
-    fontWeight: Theme.fonts.weight.semibold,
+    fontSize: theme.fonts.size.sm,
+    color: theme.colors.secondaryGlow,
+    fontWeight: theme.fonts.weight.semibold,
   },
   focusItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: Theme.colors.card,
-    borderRadius: Theme.radius.md,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     padding: 14,
     marginBottom: 10,
-    ...Theme.shadows.subtle,
+    ...theme.shadows.subtle,
   },
   focusItemLeft: {
     flex: 1,
@@ -526,7 +537,7 @@ const styles = StyleSheet.create({
   priorityLine: {
     width: 3,
     height: 24,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
   },
   focusItemTextContainer: {
     flex: 1,
@@ -539,22 +550,22 @@ const styles = StyleSheet.create({
   },
   recurringLabelMini: {
     fontSize: 10,
-    color: Theme.colors.secondaryGlow,
-    fontWeight: Theme.fonts.weight.semibold,
-    backgroundColor: `${Theme.colors.secondary}15`,
+    color: theme.colors.secondaryGlow,
+    fontWeight: theme.fonts.weight.semibold,
+    backgroundColor: `${theme.colors.secondary}15`,
     paddingHorizontal: 5,
     paddingVertical: 1,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
   },
   focusItemTitle: {
-    fontSize: Theme.fonts.size.md,
-    fontWeight: Theme.fonts.weight.semibold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.md,
+    fontWeight: theme.fonts.weight.semibold,
+    color: theme.colors.text,
     flex: 1,
   },
   focusItemDesc: {
-    fontSize: Theme.fonts.size.xs,
-    color: Theme.colors.textSecondary,
+    fontSize: theme.fonts.size.xs,
+    color: theme.colors.textSecondary,
     marginTop: 2,
   },
   focusReminderRow: {
@@ -565,47 +576,47 @@ const styles = StyleSheet.create({
   },
   focusReminderText: {
     fontSize: 11,
-    color: Theme.colors.primaryGlow,
-    fontWeight: Theme.fonts.weight.medium,
+    color: theme.colors.primaryGlow,
+    fontWeight: theme.fonts.weight.medium,
   },
   focusCheckCircle: {
     padding: 4,
   },
   emptyFocusCard: {
-    backgroundColor: Theme.colors.card,
-    borderRadius: Theme.radius.lg,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     padding: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyFocusTitle: {
-    fontSize: Theme.fonts.size.lg,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.lg,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
     marginTop: 12,
     marginBottom: 6,
   },
   emptyFocusSubtitle: {
-    fontSize: Theme.fonts.size.sm,
-    color: Theme.colors.textSecondary,
+    fontSize: theme.fonts.size.sm,
+    color: theme.colors.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: 18,
     paddingHorizontal: 16,
   },
   focusActionButton: {
-    backgroundColor: `${Theme.colors.secondary}15`,
-    borderColor: Theme.colors.secondary,
+    backgroundColor: `${theme.colors.secondary}15`,
+    borderColor: theme.colors.secondary,
     borderWidth: 1,
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: Theme.radius.md,
+    borderRadius: theme.radius.md,
   },
   focusActionButtonText: {
-    fontSize: Theme.fonts.size.sm,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.secondaryGlow,
+    fontSize: theme.fonts.size.sm,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.secondaryGlow,
   },
 });

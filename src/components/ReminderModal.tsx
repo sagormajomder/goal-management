@@ -11,7 +11,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Theme } from './Theme';
+import { AppTheme } from './Theme';
+import { useTheme } from '../context/ThemeContext';
 import { ReminderSelector } from './ReminderSelector';
 import { GoalReminder } from '../types/reminder';
 import { toLocalDateKey } from '../utils/dateUtils';
@@ -37,6 +38,8 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
   isRecurring,
 }) => {
   const insets = useSafeAreaInsets();
+  const { theme, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(theme, isDark), [theme, isDark]);
   const [draft, setDraft] = useState<GoalReminder>(value);
   const [draftError, setDraftError] = useState('');
 
@@ -110,7 +113,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                 <Ionicons
                   name="notifications"
                   size={18}
-                  color={Theme.colors.secondaryGlow}
+                  color={theme.colors.secondaryGlow}
                 />
               </View>
               <View>
@@ -125,7 +128,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
               hitSlop={8}
               style={styles.closeButton}
             >
-              <Ionicons name="close" size={20} color={Theme.colors.textSecondary} />
+              <Ionicons name="close" size={20} color={theme.colors.textSecondary} />
             </Pressable>
           </View>
 
@@ -160,12 +163,12 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
               <Ionicons
                 name="notifications-off-outline"
                 size={16}
-                color={value.enabled ? Theme.colors.danger : Theme.colors.textSecondary}
+                color={value.enabled ? theme.colors.danger : theme.colors.textSecondary}
               />
               <Text
                 style={[
                   styles.turnOffText,
-                  value.enabled && { color: Theme.colors.danger },
+                  value.enabled && { color: theme.colors.danger },
                 ]}
               >
                 {value.enabled ? 'Turn Off' : 'Cancel'}
@@ -179,7 +182,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                 pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
               ]}
             >
-              <Ionicons name="checkmark" size={18} color="#000" />
+              <Ionicons name="checkmark" size={18} color={isDark ? '#000' : '#fff'} />
               <Text style={styles.saveText}>Set Reminder</Text>
             </Pressable>
           </View>
@@ -189,20 +192,20 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(5, 7, 12, 0.78)',
+    backgroundColor: theme.colors.overlay,
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: Theme.colors.card,
-    borderTopLeftRadius: Theme.radius.xl,
-    borderTopRightRadius: Theme.radius.xl,
+    backgroundColor: theme.colors.card,
+    borderTopLeftRadius: theme.radius.xl,
+    borderTopRightRadius: theme.radius.xl,
     borderTopWidth: 1,
     borderLeftWidth: 1,
     borderRightWidth: 1,
-    borderColor: Theme.colors.borderGlow,
+    borderColor: theme.colors.borderGlow,
     maxHeight: '88%',
     paddingHorizontal: 18,
     paddingTop: 16,
@@ -213,7 +216,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: Theme.colors.border,
+    borderBottomColor: theme.colors.border,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -223,28 +226,28 @@ const styles = StyleSheet.create({
   headerIcon: {
     width: 36,
     height: 36,
-    borderRadius: Theme.radius.md,
-    backgroundColor: `${Theme.colors.secondary}20`,
+    borderRadius: theme.radius.md,
+    backgroundColor: `${theme.colors.secondary}20`,
     borderWidth: 1,
-    borderColor: Theme.colors.secondaryGlow,
+    borderColor: theme.colors.secondaryGlow,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: Theme.fonts.size.lg,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.lg,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
   },
   headerSubtitle: {
-    fontSize: Theme.fonts.size.xs,
-    color: Theme.colors.textSecondary,
+    fontSize: theme.fonts.size.xs,
+    color: theme.colors.textSecondary,
     marginTop: 1,
   },
   closeButton: {
     width: 32,
     height: 32,
-    borderRadius: Theme.radius.round,
-    backgroundColor: 'rgba(9, 13, 22, 0.5)',
+    borderRadius: theme.radius.round,
+    backgroundColor: theme.colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -261,7 +264,7 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: Theme.colors.border,
+    borderTopColor: theme.colors.border,
   },
   turnOffButton: {
     flexDirection: 'row',
@@ -270,15 +273,15 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 12,
     paddingHorizontal: 16,
-    borderRadius: Theme.radius.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
-    backgroundColor: 'rgba(9, 13, 22, 0.45)',
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surfaceMuted,
   },
   turnOffText: {
-    fontSize: Theme.fonts.size.sm,
-    fontWeight: Theme.fonts.weight.semibold,
-    color: Theme.colors.textSecondary,
+    fontSize: theme.fonts.size.sm,
+    fontWeight: theme.fonts.weight.semibold,
+    color: theme.colors.textSecondary,
   },
   saveButton: {
     flex: 1,
@@ -286,15 +289,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: Theme.colors.secondary,
+    backgroundColor: theme.colors.secondary,
     paddingVertical: 12,
     paddingHorizontal: 18,
-    borderRadius: Theme.radius.md,
-    ...Theme.shadows.glowCyan,
+    borderRadius: theme.radius.md,
+    ...theme.shadows.glowCyan,
   },
   saveText: {
-    fontSize: Theme.fonts.size.sm,
-    fontWeight: Theme.fonts.weight.bold,
-    color: '#000',
+    fontSize: theme.fonts.size.sm,
+    fontWeight: theme.fonts.weight.bold,
+    color: isDark ? '#000' : '#fff',
   },
 });

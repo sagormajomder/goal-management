@@ -10,12 +10,13 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Theme } from './Theme';
+import { AppTheme } from './Theme';
 import { CategoryIcon } from './CategoryIcon';
 import { CategoryBuilderModal } from './CategoryBuilderModal';
 import { ReminderModal } from './ReminderModal';
 import { Goal, useGoals } from '../context/GoalContext';
 import { useNotification } from '../context/NotificationContext';
+import { useTheme } from '../context/ThemeContext';
 import { GoalReminder } from '../types/reminder';
 import {
   createDefaultReminder,
@@ -73,6 +74,8 @@ export const GoalForm: React.FC<GoalFormProps> = ({
 }) => {
   const { categories, addGoal, editGoal } = useGoals();
   const { showNotification } = useNotification();
+  const { theme, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
 
   const isEdit = mode === 'edit';
 
@@ -303,7 +306,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
                 <Ionicons
                   name="calendar-outline"
                   size={13}
-                  color={Theme.colors.textMuted}
+                  color={theme.colors.textMuted}
                 />
                 <Text style={styles.contextText}>Created {editCreatedDate}</Text>
               </View>
@@ -343,7 +346,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
               if (error) setError('');
             }}
             placeholder="e.g. Daily Coding Practice"
-            placeholderTextColor={Theme.colors.textMuted}
+            placeholderTextColor={theme.colors.textMuted}
           />
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
@@ -354,7 +357,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
             value={description}
             onChangeText={setDescription}
             placeholder="e.g. Write code for 30 minutes, solve 2 algorithm puzzles..."
-            placeholderTextColor={Theme.colors.textMuted}
+            placeholderTextColor={theme.colors.textMuted}
             multiline={true}
             numberOfLines={3}
             textAlignVertical="top"
@@ -366,7 +369,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
           <View style={styles.priorityContainer}>
             {PRIORITIES.map((p) => {
               const isSelected = priority === p;
-              const priorityColor = Theme.colors.priority[p];
+              const priorityColor = theme.colors.priority[p];
               return (
                 <Pressable
                   key={p}
@@ -380,8 +383,8 @@ export const GoalForm: React.FC<GoalFormProps> = ({
                   <Text
                     style={[
                       styles.priorityText,
-                      { color: isSelected ? '#000' : priorityColor },
-                      isSelected && { fontWeight: Theme.fonts.weight.bold },
+                      { color: isSelected ? getContrastTextColor(priorityColor) : priorityColor },
+                      isSelected && { fontWeight: theme.fonts.weight.bold },
                     ]}
                   >
                     {p.toUpperCase()}
@@ -454,10 +457,10 @@ export const GoalForm: React.FC<GoalFormProps> = ({
                   size={18}
                   color={
                     reminderExpired
-                      ? Theme.colors.warning
+                      ? theme.colors.warning
                       : reminder.enabled
-                        ? Theme.colors.secondaryGlow
-                        : Theme.colors.textSecondary
+                        ? theme.colors.secondaryGlow
+                        : theme.colors.textSecondary
                   }
                 />
               </View>
@@ -486,8 +489,8 @@ export const GoalForm: React.FC<GoalFormProps> = ({
               <Text
                 style={[
                   styles.reminderActionText,
-                  reminder.enabled && { color: Theme.colors.secondaryGlow },
-                  reminderExpired && { color: Theme.colors.warning },
+                  reminder.enabled && { color: theme.colors.secondaryGlow },
+                  reminderExpired && { color: theme.colors.warning },
                 ]}
               >
                 {reminder.enabled ? 'Edit' : 'Add'}
@@ -495,7 +498,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
               <Ionicons
                 name="chevron-forward"
                 size={16}
-                color={Theme.colors.textMuted}
+                color={theme.colors.textMuted}
               />
             </View>
           </Pressable>
@@ -514,7 +517,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
               <Ionicons
                 name="add"
                 size={14}
-                color={Theme.colors.secondaryGlow}
+                color={theme.colors.secondaryGlow}
               />
               <Text style={styles.addCategoryLinkText}>New</Text>
             </Pressable>
@@ -544,7 +547,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
                         {
                           backgroundColor: isSelected
                             ? catColor
-                            : `${Theme.colors.border}50`,
+                            : theme.colors.surfaceSubtle,
                         },
                       ]}
                     >
@@ -555,7 +558,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
                         color={
                           isSelected
                             ? activeIconColor
-                            : Theme.colors.textSecondary
+                            : theme.colors.textSecondary
                         }
                       />
                     </View>
@@ -564,11 +567,11 @@ export const GoalForm: React.FC<GoalFormProps> = ({
                         styles.categoryText,
                         {
                           color: isSelected
-                            ? Theme.colors.text
-                            : Theme.colors.textSecondary,
+                            ? theme.colors.text
+                            : theme.colors.textSecondary,
                         },
                         isSelected && {
-                          fontWeight: Theme.fonts.weight.semibold,
+                          fontWeight: theme.fonts.weight.semibold,
                         },
                       ]}
                       numberOfLines={1}
@@ -610,7 +613,13 @@ export const GoalForm: React.FC<GoalFormProps> = ({
             <Ionicons
               name={isEdit ? 'checkmark-done' : 'arrow-forward'}
               size={18}
-              color={isEdit && !isDirty ? Theme.colors.textMuted : '#000'}
+              color={
+                isEdit && !isDirty
+                  ? theme.colors.textMuted
+                  : isDark
+                    ? '#000'
+                    : '#fff'
+              }
             />
           </Pressable>
         </View>
@@ -634,7 +643,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   keyboardContainer: {
     flex: 1,
   },
@@ -646,22 +655,22 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   card: {
-    backgroundColor: Theme.colors.card,
-    borderRadius: Theme.radius.lg,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     padding: 20,
-    ...Theme.shadows.subtle,
+    ...theme.shadows.subtle,
   },
   title: {
-    fontSize: Theme.fonts.size.xxl,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.xxl,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
     marginBottom: 6,
   },
   subtitle: {
-    fontSize: Theme.fonts.size.sm,
-    color: Theme.colors.textSecondary,
+    fontSize: theme.fonts.size.sm,
+    color: theme.colors.textSecondary,
     marginBottom: 14,
     lineHeight: 20,
   },
@@ -669,10 +678,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(9, 13, 22, 0.45)',
+    backgroundColor: theme.colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
-    borderRadius: Theme.radius.md,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.md,
     paddingHorizontal: 12,
     paddingVertical: 8,
     marginBottom: 6,
@@ -683,59 +692,59 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   contextText: {
-    fontSize: Theme.fonts.size.xs,
-    color: Theme.colors.textSecondary,
+    fontSize: theme.fonts.size.xs,
+    color: theme.colors.textSecondary,
   },
   statusPill: {
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: Theme.radius.round,
+    borderRadius: theme.radius.round,
     borderWidth: 1,
   },
   statusPillDone: {
-    backgroundColor: `${Theme.colors.success}18`,
-    borderColor: Theme.colors.success,
+    backgroundColor: `${theme.colors.success}18`,
+    borderColor: theme.colors.success,
   },
   statusPillPending: {
-    backgroundColor: `${Theme.colors.warning}15`,
-    borderColor: Theme.colors.warning,
+    backgroundColor: `${theme.colors.warning}15`,
+    borderColor: theme.colors.warning,
   },
   statusPillText: {
     fontSize: 11,
-    fontWeight: Theme.fonts.weight.semibold,
+    fontWeight: theme.fonts.weight.semibold,
   },
   statusPillTextDone: {
-    color: Theme.colors.successGlow,
+    color: theme.colors.successGlow,
   },
   statusPillTextPending: {
-    color: Theme.colors.warning,
+    color: theme.colors.warning,
   },
   label: {
-    fontSize: Theme.fonts.size.sm,
-    fontWeight: Theme.fonts.weight.semibold,
-    color: Theme.colors.textSecondary,
+    fontSize: theme.fonts.size.sm,
+    fontWeight: theme.fonts.weight.semibold,
+    color: theme.colors.textSecondary,
     marginBottom: 8,
     marginTop: 16,
   },
   input: {
-    backgroundColor: 'rgba(9, 13, 22, 0.6)',
+    backgroundColor: theme.colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
-    borderRadius: Theme.radius.md,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.md,
     padding: 12,
-    color: Theme.colors.text,
-    fontSize: Theme.fonts.size.md,
+    color: theme.colors.text,
+    fontSize: theme.fonts.size.md,
   },
   inputError: {
-    borderColor: Theme.colors.danger,
+    borderColor: theme.colors.danger,
   },
   textArea: {
     minHeight: 88,
     textAlignVertical: 'top',
   },
   errorText: {
-    color: Theme.colors.danger,
-    fontSize: Theme.fonts.size.xs,
+    color: theme.colors.danger,
+    fontSize: theme.fonts.size.xs,
     marginTop: 4,
   },
   priorityContainer: {
@@ -746,24 +755,24 @@ const styles = StyleSheet.create({
   priorityChip: {
     flex: 1,
     borderWidth: 1,
-    borderRadius: Theme.radius.md,
+    borderRadius: theme.radius.md,
     paddingVertical: 12,
     marginHorizontal: 4,
     alignItems: 'center',
     justifyContent: 'center',
   },
   priorityText: {
-    fontSize: Theme.fonts.size.xs,
-    fontWeight: Theme.fonts.weight.bold,
+    fontSize: theme.fonts.size.xs,
+    fontWeight: theme.fonts.weight.bold,
   },
   recurringRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: 'rgba(9, 13, 22, 0.3)',
-    borderRadius: Theme.radius.md,
+    backgroundColor: theme.colors.surfaceSubtle,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     padding: 14,
     marginTop: 20,
   },
@@ -772,60 +781,60 @@ const styles = StyleSheet.create({
     paddingRight: 10,
   },
   recurringTitle: {
-    fontSize: Theme.fonts.size.md,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.md,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
   },
   recurringSubtitle: {
     fontSize: 11,
-    color: Theme.colors.textSecondary,
+    color: theme.colors.textSecondary,
     marginTop: 4,
   },
   switchBase: {
     width: 48,
     height: 26,
-    borderRadius: Theme.radius.round,
-    backgroundColor: 'rgba(30, 41, 75, 0.6)',
+    borderRadius: theme.radius.round,
+    backgroundColor: theme.colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     padding: 2,
     justifyContent: 'center',
   },
   switchBaseActive: {
-    backgroundColor: Theme.colors.secondary,
-    borderColor: Theme.colors.secondaryGlow,
+    backgroundColor: theme.colors.secondary,
+    borderColor: theme.colors.secondaryGlow,
   },
   switchThumb: {
     width: 20,
     height: 20,
-    borderRadius: Theme.radius.round,
-    backgroundColor: Theme.colors.textSecondary,
+    borderRadius: theme.radius.round,
+    backgroundColor: theme.colors.textSecondary,
   },
   switchThumbActive: {
-    backgroundColor: '#000',
+    backgroundColor: isDark ? '#000' : '#fff',
     transform: [{ translateX: 22 }],
   },
   reminderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(9, 13, 22, 0.3)',
-    borderRadius: Theme.radius.md,
+    backgroundColor: theme.colors.surfaceSubtle,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     padding: 12,
     marginTop: 12,
   },
   reminderRowActive: {
-    borderColor: Theme.colors.borderGlow,
-    backgroundColor: `${Theme.colors.secondary}10`,
+    borderColor: theme.colors.borderGlow,
+    backgroundColor: `${theme.colors.secondary}10`,
   },
   reminderRowWarning: {
-    borderColor: Theme.colors.warning,
-    backgroundColor: `${Theme.colors.warning}10`,
+    borderColor: theme.colors.warning,
+    backgroundColor: `${theme.colors.warning}10`,
   },
   reminderRowError: {
-    borderColor: Theme.colors.danger,
+    borderColor: theme.colors.danger,
   },
   reminderLeft: {
     flexDirection: 'row',
@@ -837,35 +846,35 @@ const styles = StyleSheet.create({
   reminderIconBadge: {
     width: 34,
     height: 34,
-    borderRadius: Theme.radius.round,
-    backgroundColor: 'rgba(30, 41, 75, 0.5)',
+    borderRadius: theme.radius.round,
+    backgroundColor: theme.colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
   reminderIconBadgeActive: {
-    backgroundColor: `${Theme.colors.secondary}22`,
+    backgroundColor: `${theme.colors.secondary}22`,
   },
   reminderIconBadgeWarning: {
-    backgroundColor: `${Theme.colors.warning}22`,
+    backgroundColor: `${theme.colors.warning}22`,
   },
   reminderTextCol: {
     flex: 1,
   },
   reminderTitle: {
-    fontSize: Theme.fonts.size.sm,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.sm,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
   },
   reminderSubtitle: {
     fontSize: 11,
-    color: Theme.colors.textSecondary,
+    color: theme.colors.textSecondary,
     marginTop: 2,
   },
   reminderSubtitleActive: {
-    color: Theme.colors.secondaryGlow,
+    color: theme.colors.secondaryGlow,
   },
   reminderSubtitleWarning: {
-    color: Theme.colors.warning,
+    color: theme.colors.warning,
   },
   reminderRight: {
     flexDirection: 'row',
@@ -873,9 +882,9 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   reminderActionText: {
-    fontSize: Theme.fonts.size.xs,
-    fontWeight: Theme.fonts.weight.semibold,
-    color: Theme.colors.textSecondary,
+    fontSize: theme.fonts.size.xs,
+    fontWeight: theme.fonts.weight.semibold,
+    color: theme.colors.textSecondary,
   },
   categoryHeader: {
     flexDirection: 'row',
@@ -889,9 +898,9 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   addCategoryLinkText: {
-    fontSize: Theme.fonts.size.xs,
-    color: Theme.colors.secondaryGlow,
-    fontWeight: Theme.fonts.weight.bold,
+    fontSize: theme.fonts.size.xs,
+    color: theme.colors.secondaryGlow,
+    fontWeight: theme.fonts.weight.bold,
   },
   categoryGrid: {
     flexDirection: 'row',
@@ -904,10 +913,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(9, 13, 22, 0.3)',
+    backgroundColor: theme.colors.surfaceSubtle,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
-    borderRadius: Theme.radius.md,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.md,
     paddingHorizontal: 10,
     paddingVertical: 12,
     marginBottom: 10,
@@ -920,40 +929,40 @@ const styles = StyleSheet.create({
   categoryIconCircle: {
     width: 32,
     height: 32,
-    borderRadius: Theme.radius.round,
+    borderRadius: theme.radius.round,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
   },
   categoryText: {
-    fontSize: Theme.fonts.size.sm,
-    fontWeight: Theme.fonts.weight.regular,
+    fontSize: theme.fonts.size.sm,
+    fontWeight: theme.fonts.weight.regular,
     flex: 1,
   },
   submitButton: {
-    backgroundColor: Theme.colors.secondary,
-    borderRadius: Theme.radius.md,
+    backgroundColor: theme.colors.secondary,
+    borderRadius: theme.radius.md,
     paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     marginTop: 24,
-    ...Theme.shadows.glowCyan,
+    ...theme.shadows.glowCyan,
   },
   submitButtonDisabled: {
-    backgroundColor: 'rgba(30, 41, 75, 0.45)',
+    backgroundColor: theme.colors.surfaceSubtle,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     shadowOpacity: 0,
     elevation: 0,
   },
   submitButtonText: {
-    color: '#000',
-    fontSize: Theme.fonts.size.md,
-    fontWeight: Theme.fonts.weight.bold,
+    color: isDark ? '#000' : '#fff',
+    fontSize: theme.fonts.size.md,
+    fontWeight: theme.fonts.weight.bold,
   },
   submitButtonTextDisabled: {
-    color: Theme.colors.textMuted,
+    color: theme.colors.textMuted,
   },
 });

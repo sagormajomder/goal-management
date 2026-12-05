@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -10,10 +10,11 @@ import {
   View,
 } from 'react-native';
 import { CategoryIcon } from '../../components/CategoryIcon';
-import { Theme } from '../../components/Theme';
+import { AppTheme } from '../../components/Theme';
 import { Goal, useGoals } from '../../context/GoalContext';
 import { useNotification } from '../../context/NotificationContext';
-import { ensureVisibleOnDark } from '../../utils/categoryAppearance';
+import { useTheme } from '../../context/ThemeContext';
+import { ensureVisibleOnSurface } from '../../utils/categoryAppearance';
 import {
   formatReminderCompact,
   isReminderExpired,
@@ -25,6 +26,8 @@ type SortType = 'newest' | 'priority';
 export default function AllGoalsScreen() {
   const { goals, toggleComplete, deleteGoal, categories } = useGoals();
   const { showNotification, showToast } = useNotification();
+  const { theme, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
   const router = useRouter();
 
   const [search, setSearch] = useState('');
@@ -90,7 +93,7 @@ export default function AllGoalsScreen() {
 
   // Render Goal Card
   const renderGoalItem = ({ item }: { item: Goal }) => {
-    const priorityColor = Theme.colors.priority[item.priority];
+    const priorityColor = theme.colors.priority[item.priority];
     const cat = categories.find(c => c.id === item.category) ||
       categories[0] || {
         label: 'Personal',
@@ -98,7 +101,7 @@ export default function AllGoalsScreen() {
         iconType: 'ionicon' as const,
         color: '#a855f7',
       };
-    const categoryColor = ensureVisibleOnDark(cat.color);
+    const categoryColor = ensureVisibleOnSurface(cat.color, isDark);
     const categoryIcon = cat.icon;
     const categoryIconType = cat.iconType;
     const categoryLabel = cat.label;
@@ -116,13 +119,13 @@ export default function AllGoalsScreen() {
           style={({ pressed }) => [
             styles.toggleCircle,
             item.completed && {
-              borderColor: Theme.colors.success,
-              backgroundColor: `${Theme.colors.success}15`,
+              borderColor: theme.colors.success,
+              backgroundColor: `${theme.colors.success}15`,
             },
             pressed && { opacity: 0.7 },
           ]}>
           {item.completed && (
-            <Ionicons name='checkmark' size={16} color={Theme.colors.success} />
+            <Ionicons name='checkmark' size={16} color={theme.colors.success} />
           )}
         </Pressable>
 
@@ -155,7 +158,7 @@ export default function AllGoalsScreen() {
                 <Ionicons
                   name='pencil-outline'
                   size={18}
-                  color={Theme.colors.textSecondary}
+                  color={theme.colors.textSecondary}
                 />
               </Pressable>
               <Pressable
@@ -168,7 +171,7 @@ export default function AllGoalsScreen() {
                 <Ionicons
                   name='trash-outline'
                   size={18}
-                  color={Theme.colors.danger}
+                  color={theme.colors.danger}
                 />
               </Pressable>
             </View>
@@ -225,14 +228,14 @@ export default function AllGoalsScreen() {
                     style={[
                       styles.recurringBadge,
                       {
-                        backgroundColor: `${Theme.colors.secondaryGlow}15`,
-                        borderColor: Theme.colors.secondaryGlow,
+                        backgroundColor: `${theme.colors.secondaryGlow}15`,
+                        borderColor: theme.colors.secondaryGlow,
                       },
                     ]}>
                     <Text
                       style={[
                         styles.recurringBadgeText,
-                        { color: Theme.colors.secondaryGlow },
+                        { color: theme.colors.secondaryGlow },
                       ]}>
                       Recurring 🔄
                     </Text>
@@ -254,8 +257,8 @@ export default function AllGoalsScreen() {
                       color={
                         (item.completed && !item.isRecurring) ||
                         isReminderExpired(item.reminder)
-                          ? Theme.colors.textMuted
-                          : Theme.colors.primaryGlow
+                          ? theme.colors.textMuted
+                          : theme.colors.primaryGlow
                       }
                     />
                     <Text
@@ -310,7 +313,7 @@ export default function AllGoalsScreen() {
           <Ionicons
             name='search'
             size={20}
-            color={Theme.colors.textMuted}
+            color={theme.colors.textMuted}
             style={styles.searchIcon}
           />
           <TextInput
@@ -318,14 +321,14 @@ export default function AllGoalsScreen() {
             value={search}
             onChangeText={setSearch}
             placeholder='Search goals...'
-            placeholderTextColor={Theme.colors.textMuted}
+            placeholderTextColor={theme.colors.textMuted}
           />
           {search ? (
             <Pressable onPress={() => setSearch('')} style={styles.clearIcon}>
               <Ionicons
                 name='close-circle'
                 size={18}
-                color={Theme.colors.textMuted}
+                color={theme.colors.textMuted}
               />
             </Pressable>
           ) : null}
@@ -334,7 +337,7 @@ export default function AllGoalsScreen() {
 
       {/* Filter Tabs */}
       <View style={styles.filterTabsRow}>
-        {(['all', 'pending', 'completed'] as FilterType[]).map(tab => {
+        {(['pending', 'completed', 'all'] as FilterType[]).map(tab => {
           const isActive = filter === tab;
           return (
             <Pressable
@@ -364,7 +367,7 @@ export default function AllGoalsScreen() {
               sortBy === 'newest' ? 'calendar-outline' : 'trending-up-outline'
             }
             size={14}
-            color={Theme.colors.secondaryGlow}
+            color={theme.colors.secondaryGlow}
           />
           <Text style={styles.sortButtonText}>
             {sortBy === 'newest' ? 'Newest' : 'Priority'}
@@ -385,7 +388,7 @@ export default function AllGoalsScreen() {
               <Ionicons
                 name='albums-outline'
                 size={48}
-                color={Theme.colors.textMuted}
+                color={theme.colors.textMuted}
               />
             </View>
             <Text style={styles.emptyTitle}>No Goals Found</Text>
@@ -401,7 +404,7 @@ export default function AllGoalsScreen() {
                 onPress={() => router.push('/add' as any)}
                 style={styles.emptyAddButton}>
                 <Text style={styles.emptyAddButtonText}>Create Goal</Text>
-                <Ionicons name='add' size={16} color='#000' />
+                <Ionicons name='add' size={16} color={isDark ? '#000' : '#fff'} />
               </Pressable>
             )}
           </View>
@@ -411,10 +414,10 @@ export default function AllGoalsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Theme.colors.background,
+    backgroundColor: theme.colors.background,
   },
   searchSection: {
     paddingHorizontal: 16,
@@ -424,10 +427,10 @@ const styles = StyleSheet.create({
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Theme.colors.card,
+    backgroundColor: theme.colors.card,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
-    borderRadius: Theme.radius.md,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.md,
     paddingHorizontal: 12,
   },
   searchIcon: {
@@ -436,8 +439,8 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     height: 44,
-    color: Theme.colors.text,
-    fontSize: Theme.fonts.size.md,
+    color: theme.colors.text,
+    fontSize: theme.fonts.size.md,
   },
   clearIcon: {
     padding: 4,
@@ -451,23 +454,23 @@ const styles = StyleSheet.create({
   filterTab: {
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: Theme.radius.round,
-    backgroundColor: 'rgba(19, 27, 46, 0.4)',
+    borderRadius: theme.radius.round,
+    backgroundColor: theme.colors.surfaceSubtle,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
   },
   filterTabActive: {
-    backgroundColor: Theme.colors.secondary,
-    borderColor: Theme.colors.secondary,
+    backgroundColor: theme.colors.secondary,
+    borderColor: theme.colors.secondary,
   },
   filterTabText: {
-    color: Theme.colors.textSecondary,
-    fontSize: Theme.fonts.size.sm,
-    fontWeight: Theme.fonts.weight.medium,
+    color: theme.colors.textSecondary,
+    fontSize: theme.fonts.size.sm,
+    fontWeight: theme.fonts.weight.medium,
   },
   filterTabTextActive: {
-    color: '#000',
-    fontWeight: Theme.fonts.weight.bold,
+    color: isDark ? '#000' : '#fff',
+    fontWeight: theme.fonts.weight.bold,
   },
   sortContainer: {
     flexDirection: 'row',
@@ -478,24 +481,24 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   sortLabel: {
-    fontSize: Theme.fonts.size.xs,
-    color: Theme.colors.textMuted,
+    fontSize: theme.fonts.size.xs,
+    color: theme.colors.textMuted,
   },
   sortButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: `${Theme.colors.secondary}10`,
-    borderColor: `${Theme.colors.secondary}30`,
+    backgroundColor: `${theme.colors.secondary}10`,
+    borderColor: `${theme.colors.secondary}30`,
     borderWidth: 1,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
     paddingHorizontal: 8,
     paddingVertical: 4,
     gap: 4,
   },
   sortButtonText: {
-    fontSize: Theme.fonts.size.xs,
-    color: Theme.colors.secondaryGlow,
-    fontWeight: Theme.fonts.weight.semibold,
+    fontSize: theme.fonts.size.xs,
+    color: theme.colors.secondaryGlow,
+    fontWeight: theme.fonts.weight.semibold,
   },
   listContainer: {
     padding: 16,
@@ -504,25 +507,25 @@ const styles = StyleSheet.create({
   },
   goalCard: {
     flexDirection: 'row',
-    backgroundColor: Theme.colors.card,
-    borderRadius: Theme.radius.md,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     padding: 16,
     marginBottom: 12,
     alignItems: 'flex-start',
-    ...Theme.shadows.subtle,
+    ...theme.shadows.subtle,
   },
   goalCardCompleted: {
-    borderColor: `${Theme.colors.success}30`,
-    backgroundColor: 'rgba(19, 27, 46, 0.5)',
+    borderColor: `${theme.colors.success}30`,
+    backgroundColor: theme.colors.cardGloss,
   },
   toggleCircle: {
     width: 24,
     height: 24,
-    borderRadius: Theme.radius.round,
+    borderRadius: theme.radius.round,
     borderWidth: 2,
-    borderColor: Theme.colors.borderGlow,
+    borderColor: theme.colors.borderGlow,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -547,33 +550,33 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   goalTitle: {
-    fontSize: Theme.fonts.size.md,
-    fontWeight: Theme.fonts.weight.semibold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.md,
+    fontWeight: theme.fonts.weight.semibold,
+    color: theme.colors.text,
     lineHeight: 20,
   },
   goalTitleCompleted: {
-    color: Theme.colors.textMuted,
+    color: theme.colors.textMuted,
     textDecorationLine: 'line-through',
   },
   priorityBadge: {
     borderWidth: 1,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
     paddingHorizontal: 6,
     paddingVertical: 2,
   },
   priorityBadgeText: {
     fontSize: 10,
-    fontWeight: Theme.fonts.weight.bold,
+    fontWeight: theme.fonts.weight.bold,
   },
   goalDesc: {
-    fontSize: Theme.fonts.size.sm,
-    color: Theme.colors.textSecondary,
+    fontSize: theme.fonts.size.sm,
+    color: theme.colors.textSecondary,
     marginBottom: 8,
     lineHeight: 18,
   },
   goalDescCompleted: {
-    color: Theme.colors.textMuted,
+    color: theme.colors.textMuted,
   },
   cardFooter: {
     flexDirection: 'row',
@@ -602,13 +605,13 @@ const styles = StyleSheet.create({
     maxWidth: 130,
   },
   categoryBadgeText: {
-    fontSize: Theme.fonts.size.xs,
-    fontWeight: Theme.fonts.weight.medium,
+    fontSize: theme.fonts.size.xs,
+    fontWeight: theme.fonts.weight.medium,
   },
   completedDate: {
     fontSize: 11,
-    color: Theme.colors.successGlow,
-    fontWeight: Theme.fonts.weight.medium,
+    color: theme.colors.successGlow,
+    fontWeight: theme.fonts.weight.medium,
   },
   actionsContainer: {
     flexDirection: 'row',
@@ -628,23 +631,23 @@ const styles = StyleSheet.create({
   emptyIconCircle: {
     width: 80,
     height: 80,
-    borderRadius: Theme.radius.round,
-    backgroundColor: `${Theme.colors.card}50`,
+    borderRadius: theme.radius.round,
+    backgroundColor: theme.colors.surfaceSubtle,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
   },
   emptyTitle: {
-    fontSize: Theme.fonts.size.xl,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.xl,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
     marginBottom: 8,
   },
   emptySubtitle: {
-    fontSize: Theme.fonts.size.sm,
-    color: Theme.colors.textSecondary,
+    fontSize: theme.fonts.size.sm,
+    color: theme.colors.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: 20,
@@ -653,44 +656,44 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: Theme.colors.secondary,
+    backgroundColor: theme.colors.secondary,
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: Theme.radius.md,
-    ...Theme.shadows.glowCyan,
+    borderRadius: theme.radius.md,
+    ...theme.shadows.glowCyan,
   },
   emptyAddButtonText: {
-    fontSize: Theme.fonts.size.sm,
-    fontWeight: Theme.fonts.weight.bold,
-    color: '#000',
+    fontSize: theme.fonts.size.sm,
+    fontWeight: theme.fonts.weight.bold,
+    color: isDark ? '#000' : '#fff',
   },
   recurringBadge: {
     borderWidth: 1,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
     paddingHorizontal: 6,
     paddingVertical: 2,
   },
   recurringBadgeText: {
     fontSize: 9,
-    fontWeight: Theme.fonts.weight.bold,
+    fontWeight: theme.fonts.weight.bold,
   },
   completionsCount: {
     fontSize: 11,
-    color: Theme.colors.textSecondary,
-    fontWeight: Theme.fonts.weight.medium,
-    backgroundColor: `${Theme.colors.textSecondary}10`,
+    color: theme.colors.textSecondary,
+    fontWeight: theme.fonts.weight.medium,
+    backgroundColor: `${theme.colors.textSecondary}10`,
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
   },
   reminderBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: `${Theme.colors.primary}18`,
-    borderColor: `${Theme.colors.primaryGlow}55`,
+    backgroundColor: `${theme.colors.primary}18`,
+    borderColor: `${theme.colors.primaryGlow}55`,
     borderWidth: 1,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
     paddingHorizontal: 6,
     paddingVertical: 2,
     maxWidth: 180,
@@ -698,15 +701,15 @@ const styles = StyleSheet.create({
   },
   reminderBadgeMuted: {
     backgroundColor: 'rgba(100, 116, 139, 0.1)',
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
   },
   reminderBadgeText: {
     fontSize: 9,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.primaryGlow,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.primaryGlow,
     flexShrink: 1,
   },
   reminderBadgeTextMuted: {
-    color: Theme.colors.textMuted,
+    color: theme.colors.textMuted,
   },
 });

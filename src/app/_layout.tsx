@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
-import { Platform } from 'react-native';
+import { Platform, StatusBar } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Notifications from 'expo-notifications';
 import { GoalProvider, useGoals } from '../context/GoalContext';
 import { NotificationProvider } from '../context/NotificationContext';
+import { ThemeProvider, useTheme } from '../context/ThemeContext';
 import { configureNotificationHandler } from '../utils/reminderNotifications';
 
 configureNotificationHandler();
@@ -16,6 +17,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {
 
 function RootLayoutContent() {
   const { loading } = useGoals();
+  const { isDark, theme } = useTheme();
   const router = useRouter();
   const lastHandledIdRef = useRef<string | null>(null);
   const lastResponse = Notifications.useLastNotificationResponse();
@@ -67,20 +69,28 @@ function RootLayoutContent() {
   }, [lastResponse, loading, router]);
 
   return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-      }}
-    />
+    <>
+      <StatusBar
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+      />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: theme.colors.background },
+        }}
+      />
+    </>
   );
 }
 
 export default function RootLayout() {
   return (
-    <GoalProvider>
-      <NotificationProvider>
-        <RootLayoutContent />
-      </NotificationProvider>
-    </GoalProvider>
+    <ThemeProvider>
+      <GoalProvider>
+        <NotificationProvider>
+          <RootLayoutContent />
+        </NotificationProvider>
+      </GoalProvider>
+    </ThemeProvider>
   );
 }

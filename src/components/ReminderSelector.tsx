@@ -10,7 +10,8 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Theme } from './Theme';
+import { AppTheme } from './Theme';
+import { useTheme } from '../context/ThemeContext';
 import {
   GoalReminder,
   REMINDER_FREQUENCIES,
@@ -56,6 +57,8 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
   error,
   hideMasterToggle = false,
 }) => {
+  const { theme, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [showHourGrid, setShowHourGrid] = useState(false);
   const [showDateCalendar, setShowDateCalendar] = useState(false);
@@ -263,8 +266,8 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
               size={18}
               color={
                 value.enabled
-                  ? Theme.colors.secondaryGlow
-                  : Theme.colors.textSecondary
+                  ? theme.colors.secondaryGlow
+                  : theme.colors.textSecondary
               }
             />
           </View>
@@ -392,8 +395,8 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
                     size={16}
                     color={
                       selectedDateKey <= todayKey
-                        ? Theme.colors.textMuted
-                        : Theme.colors.text
+                        ? theme.colors.textMuted
+                        : theme.colors.text
                     }
                   />
                 </Pressable>
@@ -413,7 +416,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
                   <Ionicons
                     name="calendar-outline"
                     size={16}
-                    color={Theme.colors.secondaryGlow}
+                    color={theme.colors.secondaryGlow}
                   />
                   <Text style={styles.dateDisplayText} numberOfLines={1}>
                     {(() => {
@@ -447,7 +450,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
                   <Ionicons
                     name="chevron-forward"
                     size={16}
-                    color={Theme.colors.text}
+                    color={theme.colors.text}
                   />
                 </Pressable>
               </View>
@@ -644,7 +647,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
                   hitSlop={4}
                   style={styles.timeStepBtn}
                 >
-                  <Ionicons name="chevron-up" size={16} color={Theme.colors.text} />
+                  <Ionicons name="chevron-up" size={16} color={theme.colors.text} />
                 </Pressable>
                 <Pressable
                   onPress={() => setShowHourGrid((prev) => !prev)}
@@ -663,7 +666,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
                   hitSlop={4}
                   style={styles.timeStepBtn}
                 >
-                  <Ionicons name="chevron-down" size={16} color={Theme.colors.text} />
+                  <Ionicons name="chevron-down" size={16} color={theme.colors.text} />
                 </Pressable>
               </View>
 
@@ -676,7 +679,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
                   hitSlop={4}
                   style={styles.timeStepBtn}
                 >
-                  <Ionicons name="chevron-up" size={16} color={Theme.colors.text} />
+                  <Ionicons name="chevron-up" size={16} color={theme.colors.text} />
                 </Pressable>
                 <View style={styles.timeValueBox}>
                   <Text style={styles.timeValueText}>
@@ -689,7 +692,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
                   hitSlop={4}
                   style={styles.timeStepBtn}
                 >
-                  <Ionicons name="chevron-down" size={16} color={Theme.colors.text} />
+                  <Ionicons name="chevron-down" size={16} color={theme.colors.text} />
                 </Pressable>
               </View>
 
@@ -797,7 +800,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
               value={value.note ?? ''}
               onChangeText={(text) => onChange({ ...value, note: text })}
               placeholder="e.g. Stay consistent — just 20 mins today!"
-              placeholderTextColor={Theme.colors.textMuted}
+              placeholderTextColor={theme.colors.textMuted}
               maxLength={140}
             />
           </View>
@@ -808,7 +811,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
               <Ionicons
                 name="time-outline"
                 size={16}
-                color={Theme.colors.warning}
+                color={theme.colors.warning}
               />
               <Text style={styles.warningText}>
                 This date & time has already passed.
@@ -825,7 +828,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
               <Ionicons
                 name="alarm-outline"
                 size={15}
-                color={Theme.colors.secondaryGlow}
+                color={theme.colors.secondaryGlow}
               />
               <Text style={styles.previewText}>
                 Next alert:{' '}
@@ -843,7 +846,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
               <Ionicons
                 name="notifications-off-outline"
                 size={16}
-                color={Theme.colors.warning}
+                color={theme.colors.warning}
               />
               <Text style={styles.warningText}>
                 Notification permission is disabled. Enable it in device
@@ -857,7 +860,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
               <Ionicons
                 name="information-circle-outline"
                 size={15}
-                color={Theme.colors.textSecondary}
+                color={theme.colors.textSecondary}
               />
               <Text style={styles.infoText}>
                 Reminder settings are saved, and local push alerts trigger on
@@ -894,7 +897,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
                 <Ionicons
                   name="chevron-back"
                   size={18}
-                  color={Theme.colors.text}
+                  color={theme.colors.text}
                 />
               </Pressable>
               <Text style={styles.calendarMonthTitle}>
@@ -915,7 +918,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
                 <Ionicons
                   name="chevron-forward"
                   size={18}
-                  color={Theme.colors.text}
+                  color={theme.colors.text}
                 />
               </Pressable>
             </View>
@@ -989,7 +992,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   wrapper: {
     marginTop: 14,
   },
@@ -997,18 +1000,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: 'rgba(9, 13, 22, 0.3)',
-    borderRadius: Theme.radius.md,
+    backgroundColor: theme.colors.surfaceSubtle,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     padding: 14,
   },
   toggleCardActive: {
-    borderColor: `${Theme.colors.secondary}66`,
+    borderColor: `${theme.colors.secondary}66`,
     backgroundColor: 'rgba(6, 182, 212, 0.06)',
   },
   toggleCardError: {
-    borderColor: Theme.colors.danger,
+    borderColor: theme.colors.danger,
   },
   toggleLeft: {
     flex: 1,
@@ -1021,71 +1024,71 @@ const styles = StyleSheet.create({
   bellBadge: {
     width: 34,
     height: 34,
-    borderRadius: Theme.radius.round,
-    backgroundColor: 'rgba(30, 41, 75, 0.5)',
+    borderRadius: theme.radius.round,
+    backgroundColor: theme.colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   bellBadgeActive: {
-    backgroundColor: `${Theme.colors.secondary}20`,
-    borderColor: Theme.colors.secondary,
+    backgroundColor: `${theme.colors.secondary}20`,
+    borderColor: theme.colors.secondary,
   },
   toggleTextCol: {
     flex: 1,
     minWidth: 0,
   },
   toggleTitle: {
-    fontSize: Theme.fonts.size.md,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.md,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
   },
   toggleSubtitle: {
     fontSize: 11,
-    color: Theme.colors.textSecondary,
+    color: theme.colors.textSecondary,
     marginTop: 2,
   },
   toggleSubtitleActive: {
-    color: Theme.colors.secondaryGlow,
-    fontWeight: Theme.fonts.weight.medium,
+    color: theme.colors.secondaryGlow,
+    fontWeight: theme.fonts.weight.medium,
   },
   switchBase: {
     width: 48,
     height: 26,
-    borderRadius: Theme.radius.round,
-    backgroundColor: 'rgba(30, 41, 75, 0.6)',
+    borderRadius: theme.radius.round,
+    backgroundColor: theme.colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     padding: 2,
     justifyContent: 'center',
   },
   switchBaseActive: {
-    backgroundColor: Theme.colors.secondary,
-    borderColor: Theme.colors.secondaryGlow,
+    backgroundColor: theme.colors.secondary,
+    borderColor: theme.colors.secondaryGlow,
   },
   switchThumb: {
     width: 20,
     height: 20,
-    borderRadius: Theme.radius.round,
-    backgroundColor: Theme.colors.textSecondary,
+    borderRadius: theme.radius.round,
+    backgroundColor: theme.colors.textSecondary,
   },
   switchThumbActive: {
-    backgroundColor: '#000',
+    backgroundColor: isDark ? '#000' : '#fff',
     transform: [{ translateX: 22 }],
   },
   configCard: {
     marginTop: 10,
-    backgroundColor: 'rgba(9, 13, 22, 0.45)',
-    borderRadius: Theme.radius.md,
+    backgroundColor: theme.colors.surfaceSubtle,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: Theme.colors.borderGlow,
+    borderColor: theme.colors.borderGlow,
     padding: 14,
   },
   sectionLabel: {
     fontSize: 12,
-    fontWeight: Theme.fonts.weight.semibold,
-    color: Theme.colors.textSecondary,
+    fontWeight: theme.fonts.weight.semibold,
+    color: theme.colors.textSecondary,
     marginBottom: 8,
   },
   labelRow: {
@@ -1096,7 +1099,7 @@ const styles = StyleSheet.create({
   },
   helperCaption: {
     fontSize: 10,
-    color: Theme.colors.textMuted,
+    color: theme.colors.textMuted,
     marginBottom: 8,
   },
   frequencyGrid: {
@@ -1106,24 +1109,24 @@ const styles = StyleSheet.create({
   frequencyPill: {
     flex: 1,
     paddingVertical: 9,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
-    backgroundColor: 'rgba(19, 27, 46, 0.5)',
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.card,
     alignItems: 'center',
   },
   frequencyPillActive: {
-    backgroundColor: Theme.colors.secondary,
-    borderColor: Theme.colors.secondaryGlow,
+    backgroundColor: theme.colors.secondary,
+    borderColor: theme.colors.secondaryGlow,
   },
   frequencyLabel: {
     fontSize: 12,
-    fontWeight: Theme.fonts.weight.semibold,
-    color: Theme.colors.textSecondary,
+    fontWeight: theme.fonts.weight.semibold,
+    color: theme.colors.textSecondary,
   },
   frequencyLabelActive: {
-    color: '#000',
-    fontWeight: Theme.fonts.weight.bold,
+    color: isDark ? '#000' : '#fff',
+    fontWeight: theme.fonts.weight.bold,
   },
   subSection: {
     marginTop: 14,
@@ -1135,22 +1138,22 @@ const styles = StyleSheet.create({
   quickChip: {
     paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: Theme.radius.round,
+    borderRadius: theme.radius.round,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
-    backgroundColor: 'rgba(19, 27, 46, 0.7)',
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.card,
   },
   quickChipActive: {
-    borderColor: Theme.colors.secondary,
-    backgroundColor: `${Theme.colors.secondary}22`,
+    borderColor: theme.colors.secondary,
+    backgroundColor: `${theme.colors.secondary}22`,
   },
   quickChipText: {
     fontSize: 11,
-    color: Theme.colors.textSecondary,
-    fontWeight: Theme.fonts.weight.semibold,
+    color: theme.colors.textSecondary,
+    fontWeight: theme.fonts.weight.semibold,
   },
   quickChipTextActive: {
-    color: Theme.colors.secondaryGlow,
+    color: theme.colors.secondaryGlow,
   },
   dateRow: {
     flexDirection: 'row',
@@ -1160,10 +1163,10 @@ const styles = StyleSheet.create({
   stepperBtn: {
     width: 38,
     height: 40,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
-    backgroundColor: 'rgba(19, 27, 46, 0.7)',
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1178,18 +1181,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: Theme.colors.borderGlow,
-    backgroundColor: 'rgba(19, 27, 46, 0.8)',
+    borderColor: theme.colors.borderGlow,
+    backgroundColor: theme.colors.card,
     paddingHorizontal: 10,
     paddingVertical: 8,
   },
   dateDisplayText: {
     flexShrink: 1,
-    fontSize: Theme.fonts.size.sm,
-    color: Theme.colors.text,
-    fontWeight: Theme.fonts.weight.semibold,
+    fontSize: theme.fonts.size.sm,
+    color: theme.colors.text,
+    fontWeight: theme.fonts.weight.semibold,
   },
   weekdayRow: {
     flexDirection: 'row',
@@ -1199,24 +1202,24 @@ const styles = StyleSheet.create({
   weekdayCircle: {
     flex: 1,
     height: 36,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
-    backgroundColor: 'rgba(19, 27, 46, 0.6)',
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
   weekdayCircleActive: {
-    borderColor: Theme.colors.secondaryGlow,
-    backgroundColor: `${Theme.colors.secondary}26`,
+    borderColor: theme.colors.secondaryGlow,
+    backgroundColor: `${theme.colors.secondary}26`,
   },
   weekdayLabel: {
     fontSize: 11,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.textSecondary,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.textSecondary,
   },
   weekdayLabelActive: {
-    color: Theme.colors.secondaryGlow,
+    color: theme.colors.secondaryGlow,
   },
   monthlyQuickRow: {
     flexDirection: 'row',
@@ -1231,40 +1234,40 @@ const styles = StyleSheet.create({
   monthDayPill: {
     width: 34,
     height: 34,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
-    backgroundColor: 'rgba(19, 27, 46, 0.6)',
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
   monthDayPillActive: {
-    borderColor: Theme.colors.secondaryGlow,
-    backgroundColor: Theme.colors.secondary,
+    borderColor: theme.colors.secondaryGlow,
+    backgroundColor: theme.colors.secondary,
   },
   monthDayText: {
     fontSize: 12,
-    fontWeight: Theme.fonts.weight.semibold,
-    color: Theme.colors.textSecondary,
+    fontWeight: theme.fonts.weight.semibold,
+    color: theme.colors.textSecondary,
   },
   monthDayTextActive: {
-    color: '#000',
-    fontWeight: Theme.fonts.weight.bold,
+    color: isDark ? '#000' : '#fff',
+    fontWeight: theme.fonts.weight.bold,
   },
   timeReadout: {
-    fontSize: Theme.fonts.size.sm,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.secondaryGlow,
+    fontSize: theme.fonts.size.sm,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.secondaryGlow,
     marginBottom: 8,
   },
   timePickerBox: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(19, 27, 46, 0.75)',
-    borderRadius: Theme.radius.md,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     paddingVertical: 10,
     paddingHorizontal: 12,
     marginTop: 10,
@@ -1277,42 +1280,42 @@ const styles = StyleSheet.create({
   timeStepBtn: {
     width: 48,
     height: 28,
-    borderRadius: Theme.radius.sm,
-    backgroundColor: 'rgba(9, 13, 22, 0.75)',
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   timeValueBox: {
     width: 56,
     paddingVertical: 6,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: Theme.colors.borderGlow,
-    backgroundColor: 'rgba(9, 13, 22, 0.5)',
+    borderColor: theme.colors.borderGlow,
+    backgroundColor: theme.colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
   timeValueBoxActive: {
-    borderColor: Theme.colors.secondaryGlow,
-    backgroundColor: `${Theme.colors.secondary}18`,
+    borderColor: theme.colors.secondaryGlow,
+    backgroundColor: `${theme.colors.secondary}18`,
   },
   timeValueText: {
-    fontSize: Theme.fonts.size.xl,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.xl,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
   },
   timeUnitCaption: {
     fontSize: 8,
-    color: Theme.colors.textMuted,
-    fontWeight: Theme.fonts.weight.bold,
+    color: theme.colors.textMuted,
+    fontWeight: theme.fonts.weight.bold,
     letterSpacing: 0.5,
   },
   timeColon: {
-    fontSize: Theme.fonts.size.xl,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.textSecondary,
+    fontSize: theme.fonts.size.xl,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.textSecondary,
     marginHorizontal: 2,
   },
   periodToggle: {
@@ -1324,20 +1327,20 @@ const styles = StyleSheet.create({
     minWidth: 48,
     paddingHorizontal: 12,
     paddingVertical: 9,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
-    backgroundColor: 'rgba(9, 13, 22, 0.65)',
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surfaceMuted,
     alignItems: 'center',
   },
   periodBtnActive: {
-    backgroundColor: Theme.colors.primary,
-    borderColor: Theme.colors.primaryGlow,
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primaryGlow,
   },
   periodBtnText: {
     fontSize: 11,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.textSecondary,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.textSecondary,
   },
   periodBtnTextActive: {
     color: '#fff',
@@ -1346,10 +1349,10 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: 8,
     padding: 8,
-    borderRadius: Theme.radius.sm,
-    backgroundColor: 'rgba(9, 13, 22, 0.6)',
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
   },
   hourGridRow: {
     flexDirection: 'row',
@@ -1358,23 +1361,23 @@ const styles = StyleSheet.create({
   hourGridCell: {
     flex: 1,
     paddingVertical: 7,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     alignItems: 'center',
   },
   hourGridCellActive: {
-    backgroundColor: Theme.colors.secondary,
-    borderColor: Theme.colors.secondaryGlow,
+    backgroundColor: theme.colors.secondary,
+    borderColor: theme.colors.secondaryGlow,
   },
   hourGridText: {
     fontSize: 12,
-    fontWeight: Theme.fonts.weight.semibold,
-    color: Theme.colors.textSecondary,
+    fontWeight: theme.fonts.weight.semibold,
+    color: theme.colors.textSecondary,
   },
   hourGridTextActive: {
-    color: '#000',
-    fontWeight: Theme.fonts.weight.bold,
+    color: isDark ? '#000' : '#fff',
+    fontWeight: theme.fonts.weight.bold,
   },
   minuteSnapRow: {
     flexDirection: 'row',
@@ -1384,8 +1387,8 @@ const styles = StyleSheet.create({
   },
   minuteSnapLabel: {
     fontSize: 11,
-    color: Theme.colors.textMuted,
-    fontWeight: Theme.fonts.weight.medium,
+    color: theme.colors.textMuted,
+    fontWeight: theme.fonts.weight.medium,
   },
   minuteSnapGroup: {
     flex: 1,
@@ -1395,33 +1398,33 @@ const styles = StyleSheet.create({
   minuteSnapPill: {
     flex: 1,
     paddingVertical: 6,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
-    backgroundColor: 'rgba(19, 27, 46, 0.5)',
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.card,
     alignItems: 'center',
   },
   minuteSnapPillActive: {
-    borderColor: Theme.colors.secondary,
-    backgroundColor: `${Theme.colors.secondary}20`,
+    borderColor: theme.colors.secondary,
+    backgroundColor: `${theme.colors.secondary}20`,
   },
   minuteSnapText: {
     fontSize: 11,
-    color: Theme.colors.textSecondary,
-    fontWeight: Theme.fonts.weight.semibold,
+    color: theme.colors.textSecondary,
+    fontWeight: theme.fonts.weight.semibold,
   },
   minuteSnapTextActive: {
-    color: Theme.colors.secondaryGlow,
+    color: theme.colors.secondaryGlow,
   },
   noteInput: {
-    backgroundColor: 'rgba(9, 13, 22, 0.65)',
+    backgroundColor: theme.colors.card,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
-    borderRadius: Theme.radius.sm,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.sm,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    color: Theme.colors.text,
-    fontSize: Theme.fonts.size.sm,
+    color: theme.colors.text,
+    fontSize: theme.fonts.size.sm,
   },
   previewBanner: {
     flexDirection: 'row',
@@ -1430,19 +1433,19 @@ const styles = StyleSheet.create({
     marginTop: 14,
     paddingHorizontal: 10,
     paddingVertical: 9,
-    borderRadius: Theme.radius.sm,
-    backgroundColor: `${Theme.colors.secondary}14`,
+    borderRadius: theme.radius.sm,
+    backgroundColor: `${theme.colors.secondary}14`,
     borderWidth: 1,
-    borderColor: `${Theme.colors.secondary}40`,
+    borderColor: `${theme.colors.secondary}40`,
   },
   previewText: {
     flex: 1,
     fontSize: 12,
-    color: Theme.colors.textSecondary,
+    color: theme.colors.textSecondary,
   },
   previewTextBold: {
-    color: Theme.colors.secondaryGlow,
-    fontWeight: Theme.fonts.weight.bold,
+    color: theme.colors.secondaryGlow,
+    fontWeight: theme.fonts.weight.bold,
   },
   warningBanner: {
     flexDirection: 'row',
@@ -1451,27 +1454,27 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingHorizontal: 10,
     paddingVertical: 9,
-    borderRadius: Theme.radius.sm,
-    backgroundColor: `${Theme.colors.warning}15`,
+    borderRadius: theme.radius.sm,
+    backgroundColor: `${theme.colors.warning}15`,
     borderWidth: 1,
-    borderColor: `${Theme.colors.warning}45`,
+    borderColor: `${theme.colors.warning}45`,
   },
   warningText: {
     flex: 1,
     fontSize: 11,
-    color: Theme.colors.warning,
+    color: theme.colors.warning,
     lineHeight: 16,
   },
   fixTimeBtn: {
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: Theme.radius.sm,
-    backgroundColor: Theme.colors.warning,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.warning,
   },
   fixTimeBtnText: {
     fontSize: 11,
-    fontWeight: Theme.fonts.weight.bold,
-    color: '#000',
+    fontWeight: theme.fonts.weight.bold,
+    color: isDark ? '#000' : '#fff',
   },
   infoBanner: {
     flexDirection: 'row',
@@ -1480,25 +1483,25 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingHorizontal: 10,
     paddingVertical: 8,
-    borderRadius: Theme.radius.sm,
-    backgroundColor: 'rgba(148, 163, 184, 0.08)',
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.surfaceSubtle,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
   },
   infoText: {
     flex: 1,
     fontSize: 11,
-    color: Theme.colors.textSecondary,
+    color: theme.colors.textSecondary,
     lineHeight: 15,
   },
   errorText: {
-    color: Theme.colors.danger,
-    fontSize: Theme.fonts.size.xs,
+    color: theme.colors.danger,
+    fontSize: theme.fonts.size.xs,
     marginTop: 8,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(5, 7, 12, 0.8)',
+    backgroundColor: theme.colors.overlay,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
@@ -1506,10 +1509,10 @@ const styles = StyleSheet.create({
   calendarModal: {
     width: '100%',
     maxWidth: 360,
-    backgroundColor: Theme.colors.card,
-    borderRadius: Theme.radius.lg,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: Theme.colors.borderGlow,
+    borderColor: theme.colors.borderGlow,
     padding: 16,
   },
   calendarHeader: {
@@ -1521,16 +1524,16 @@ const styles = StyleSheet.create({
   calendarNavBtn: {
     width: 34,
     height: 34,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   calendarMonthTitle: {
-    fontSize: Theme.fonts.size.md,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.md,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
   },
   calendarWeekHeader: {
     flexDirection: 'row',
@@ -1540,8 +1543,8 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'center',
     fontSize: 11,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.textMuted,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.textMuted,
   },
   calendarGrid: {
     gap: 4,
@@ -1555,40 +1558,40 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
   },
   calendarCellToday: {
     borderWidth: 1,
-    borderColor: Theme.colors.secondary,
+    borderColor: theme.colors.secondary,
   },
   calendarCellSelected: {
-    backgroundColor: Theme.colors.secondary,
+    backgroundColor: theme.colors.secondary,
   },
   calendarCellDisabled: {
     opacity: 0.3,
   },
   calendarCellText: {
-    fontSize: Theme.fonts.size.sm,
-    color: Theme.colors.text,
-    fontWeight: Theme.fonts.weight.medium,
+    fontSize: theme.fonts.size.sm,
+    color: theme.colors.text,
+    fontWeight: theme.fonts.weight.medium,
   },
   calendarCellTextSelected: {
-    color: '#000',
-    fontWeight: Theme.fonts.weight.bold,
+    color: isDark ? '#000' : '#fff',
+    fontWeight: theme.fonts.weight.bold,
   },
   calendarCellTextDisabled: {
-    color: Theme.colors.textMuted,
+    color: theme.colors.textMuted,
   },
   calendarCloseBtn: {
     marginTop: 14,
-    backgroundColor: Theme.colors.secondary,
-    borderRadius: Theme.radius.md,
+    backgroundColor: theme.colors.secondary,
+    borderRadius: theme.radius.md,
     paddingVertical: 10,
     alignItems: 'center',
   },
   calendarCloseText: {
-    color: '#000',
-    fontWeight: Theme.fonts.weight.bold,
-    fontSize: Theme.fonts.size.sm,
+    color: isDark ? '#000' : '#fff',
+    fontWeight: theme.fonts.weight.bold,
+    fontSize: theme.fonts.size.sm,
   },
 });

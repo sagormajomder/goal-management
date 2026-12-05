@@ -6,7 +6,8 @@ import {
   parseValidDate,
   toLocalDateKey,
 } from '../utils/dateUtils';
-import { Theme } from './Theme';
+import { AppTheme } from './Theme';
+import { useTheme } from '../context/ThemeContext';
 
 interface CompletionCalendarProps {
   completedDates: string[];
@@ -17,6 +18,8 @@ const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export function CompletionCalendar({
   completedDates,
 }: CompletionCalendarProps) {
+  const { theme, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
   const now = new Date();
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth();
@@ -161,7 +164,7 @@ export function CompletionCalendar({
             styles.navButton,
             pressed && { opacity: 0.7 },
           ]}>
-          <Ionicons name='chevron-back' size={18} color={Theme.colors.text} />
+          <Ionicons name='chevron-back' size={18} color={theme.colors.text} />
         </Pressable>
 
         <View style={styles.monthTitleWrap}>
@@ -194,7 +197,7 @@ export function CompletionCalendar({
           <Ionicons
             name='chevron-forward'
             size={18}
-            color={canGoNext ? Theme.colors.text : Theme.colors.textMuted}
+            color={canGoNext ? theme.colors.text : theme.colors.textMuted}
           />
         </Pressable>
       </View>
@@ -260,7 +263,7 @@ export function CompletionCalendar({
                     <Ionicons
                       name='checkmark'
                       size={10}
-                      color={Theme.colors.successGlow}
+                      color={theme.colors.successGlow}
                       style={styles.completedCheck}
                     />
                   ) : isToday ? (
@@ -282,8 +285,8 @@ export function CompletionCalendar({
                 styles.detailDot,
                 {
                   backgroundColor: selectedDayInfo.isCompleted
-                    ? Theme.colors.successGlow
-                    : Theme.colors.textMuted,
+                    ? theme.colors.successGlow
+                    : theme.colors.textMuted,
                 },
               ]}
             />
@@ -313,7 +316,7 @@ export function CompletionCalendar({
             <Ionicons
               name='checkmark'
               size={9}
-              color={Theme.colors.successGlow}
+              color={theme.colors.successGlow}
             />
           </View>
           <Text style={styles.statusLegendLabel}>Completed</Text>
@@ -323,15 +326,15 @@ export function CompletionCalendar({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   card: {
-    backgroundColor: Theme.colors.card,
-    borderRadius: Theme.radius.lg,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     padding: 16,
     marginBottom: 20,
-    ...Theme.shadows.subtle,
+    ...theme.shadows.subtle,
   },
   header: {
     flexDirection: 'row',
@@ -342,10 +345,10 @@ const styles = StyleSheet.create({
   navButton: {
     width: 32,
     height: 32,
-    borderRadius: Theme.radius.sm,
-    backgroundColor: 'rgba(30, 41, 75, 0.5)',
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.surfaceSubtle,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -358,22 +361,22 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   monthTitle: {
-    fontSize: Theme.fonts.size.md,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.md,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
   },
   todayChip: {
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: Theme.radius.round,
+    borderRadius: theme.radius.round,
     backgroundColor: 'rgba(6, 182, 212, 0.14)',
     borderWidth: 1,
     borderColor: 'rgba(34, 211, 238, 0.4)',
   },
   todayChipText: {
     fontSize: 10,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.secondaryGlow,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.secondaryGlow,
   },
   weekdayRow: {
     flexDirection: 'row',
@@ -384,8 +387,8 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'center',
     fontSize: 11,
-    fontWeight: Theme.fonts.weight.semibold,
-    color: Theme.colors.textMuted,
+    fontWeight: theme.fonts.weight.semibold,
+    color: theme.colors.textMuted,
   },
   grid: {
     gap: 6,
@@ -401,45 +404,46 @@ const styles = StyleSheet.create({
   dayCell: {
     flex: 1,
     aspectRatio: 1,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
   dayCellDefault: {
-    backgroundColor: 'rgba(30, 41, 75, 0.35)',
-    borderColor: 'rgba(30, 41, 75, 0.85)',
+    backgroundColor: theme.colors.surfaceSubtle,
+    borderColor: theme.colors.border,
   },
   dayCellFuture: {
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
-    borderColor: 'rgba(30, 41, 75, 0.45)',
+    backgroundColor: theme.colors.surfaceMuted,
+    borderColor: theme.colors.border,
+    opacity: 0.65,
   },
   dayCellCompleted: {
-    backgroundColor: 'rgba(16, 185, 129, 0.24)',
-    borderColor: Theme.colors.successGlow,
+    backgroundColor: `${theme.colors.success}26`,
+    borderColor: theme.colors.successGlow,
   },
   dayCellToday: {
     borderWidth: 1.5,
-    borderColor: Theme.colors.secondaryGlow,
+    borderColor: theme.colors.secondaryGlow,
   },
   dayCellSelected: {
     borderWidth: 1.5,
-    borderColor: Theme.colors.text,
+    borderColor: theme.colors.text,
   },
   dayNumber: {
-    fontSize: Theme.fonts.size.xs,
-    fontWeight: Theme.fonts.weight.medium,
+    fontSize: theme.fonts.size.xs,
+    fontWeight: theme.fonts.weight.medium,
   },
   dayNumberDefault: {
-    color: Theme.colors.textSecondary,
+    color: theme.colors.textSecondary,
   },
   dayNumberFuture: {
-    color: 'rgba(100, 116, 139, 0.5)',
+    color: theme.colors.textMuted,
   },
   dayNumberCompleted: {
-    color: '#ecfdf5',
-    fontWeight: Theme.fonts.weight.bold,
+    color: isDark ? '#ecfdf5' : '#065f46',
+    fontWeight: theme.fonts.weight.bold,
   },
   completedCheck: {
     position: 'absolute',
@@ -451,17 +455,17 @@ const styles = StyleSheet.create({
     bottom: 4,
     width: 4,
     height: 4,
-    borderRadius: Theme.radius.round,
-    backgroundColor: Theme.colors.secondaryGlow,
+    borderRadius: theme.radius.round,
+    backgroundColor: theme.colors.secondaryGlow,
   },
   detailBanner: {
     marginTop: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    borderRadius: Theme.radius.md,
-    backgroundColor: 'rgba(9, 13, 22, 0.65)',
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
   },
   detailLeft: {
     flexDirection: 'row',
@@ -471,19 +475,19 @@ const styles = StyleSheet.create({
   detailDot: {
     width: 8,
     height: 8,
-    borderRadius: Theme.radius.round,
+    borderRadius: theme.radius.round,
   },
   detailTextWrap: {
     flex: 1,
   },
   detailDate: {
-    fontSize: Theme.fonts.size.xs,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.xs,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
   },
   detailStatus: {
     fontSize: 11,
-    color: Theme.colors.textSecondary,
+    color: theme.colors.textSecondary,
     marginTop: 2,
   },
   footer: {
@@ -493,17 +497,17 @@ const styles = StyleSheet.create({
     marginTop: 14,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(30, 41, 75, 0.7)',
+    borderTopColor: theme.colors.border,
     gap: 8,
   },
   summaryText: {
     fontSize: 11,
-    color: Theme.colors.textSecondary,
+    color: theme.colors.textSecondary,
     flexShrink: 1,
   },
   summaryHighlight: {
-    color: Theme.colors.text,
-    fontWeight: Theme.fonts.weight.bold,
+    color: theme.colors.text,
+    fontWeight: theme.fonts.weight.bold,
   },
   statusLegend: {
     flexDirection: 'row',
@@ -515,14 +519,14 @@ const styles = StyleSheet.create({
     height: 14,
     borderRadius: 4,
     borderWidth: 1,
-    backgroundColor: 'rgba(16, 185, 129, 0.24)',
-    borderColor: Theme.colors.successGlow,
+    backgroundColor: `${theme.colors.success}26`,
+    borderColor: theme.colors.successGlow,
     alignItems: 'center',
     justifyContent: 'center',
   },
   statusLegendLabel: {
     fontSize: 11,
-    color: Theme.colors.textSecondary,
-    fontWeight: Theme.fonts.weight.medium,
+    color: theme.colors.textSecondary,
+    fontWeight: theme.fonts.weight.medium,
   },
 });

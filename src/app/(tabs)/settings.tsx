@@ -9,17 +9,30 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { CategoryBuilderModal } from '../../components/CategoryBuilderModal';
 import { CategoryIcon } from '../../components/CategoryIcon';
-import { Theme } from '../../components/Theme';
+import { AppTheme } from '../../components/Theme';
 import { Category, useGoals } from '../../context/GoalContext';
 import { useNotification } from '../../context/NotificationContext';
+import { ThemePreference, useTheme } from '../../context/ThemeContext';
 import {
-  ensureVisibleOnDark,
+  ensureVisibleOnSurface,
   getContrastTextColor,
 } from '../../utils/categoryAppearance';
+
+const THEME_OPTIONS: {
+  value: ThemePreference;
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+}[] = [
+  { value: 'system', label: 'System', icon: 'phone-portrait-outline' },
+  { value: 'light', label: 'Light', icon: 'sunny-outline' },
+  { value: 'dark', label: 'Dark', icon: 'moon-outline' },
+];
 
 export default function SettingsScreen() {
   const { categories, goals, deleteCategory } = useGoals();
   const { showNotification, showToast } = useNotification();
+  const { theme, themePreference, setThemePreference, isDark } = useTheme();
+  const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
 
   const [modalVisible, setModalVisible] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
@@ -84,7 +97,7 @@ export default function SettingsScreen() {
 
   const renderCategoryRow = (cat: Category, isLast: boolean) => {
     const count = goalCountByCategory[cat.id] ?? 0;
-    const visibleColor = ensureVisibleOnDark(cat.color);
+    const visibleColor = ensureVisibleOnSurface(cat.color, isDark);
     const iconColor = getContrastTextColor(cat.color);
 
     return (
@@ -144,7 +157,7 @@ export default function SettingsScreen() {
               <Ionicons
                 name="trash-outline"
                 size={16}
-                color={Theme.colors.danger}
+                color={theme.colors.danger}
               />
             </Pressable>
           </View>
@@ -163,8 +176,57 @@ export default function SettingsScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Custom Categories Section */}
+        {/* Appearance / Theme Section */}
         <View style={styles.sectionHeader}>
+          <View style={styles.sectionTitleWrap}>
+            <Text style={styles.sectionTitle}>Appearance</Text>
+            <Text style={styles.sectionSubtitle}>
+              Choose how Goal Management looks on your device
+            </Text>
+          </View>
+        </View>
+
+        <View style={[styles.card, styles.themeCard]}>
+          <View style={styles.themeOptionsRow}>
+            {THEME_OPTIONS.map((option) => {
+              const isSelected = themePreference === option.value;
+              return (
+                <Pressable
+                  key={option.value}
+                  onPress={() => setThemePreference(option.value)}
+                  style={({ pressed }) => [
+                    styles.themeOption,
+                    isSelected && styles.themeOptionActive,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <Ionicons
+                    name={option.icon}
+                    size={18}
+                    color={
+                      isSelected
+                        ? isDark
+                          ? '#000'
+                          : '#fff'
+                        : theme.colors.textSecondary
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.themeOptionText,
+                      isSelected && styles.themeOptionTextActive,
+                    ]}
+                  >
+                    {option.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Custom Categories Section */}
+        <View style={[styles.sectionHeader, styles.categoriesSectionHeader]}>
           <View style={styles.sectionTitleWrap}>
             <Text style={styles.sectionTitle}>Custom Categories</Text>
             <Text style={styles.sectionSubtitle}>
@@ -178,7 +240,7 @@ export default function SettingsScreen() {
               pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
             ]}
           >
-            <Ionicons name="add" size={16} color="#000" />
+            <Ionicons name="add" size={16} color={isDark ? '#000' : '#fff'} />
             <Text style={styles.addButtonText}>New</Text>
           </Pressable>
         </View>
@@ -190,7 +252,7 @@ export default function SettingsScreen() {
                 <Ionicons
                   name="pricetags-outline"
                   size={24}
-                  color={Theme.colors.secondaryGlow}
+                  color={theme.colors.secondaryGlow}
                 />
               </View>
               <Text style={styles.emptyTitle}>No Custom Categories Yet</Text>
@@ -208,7 +270,7 @@ export default function SettingsScreen() {
                 <Ionicons
                   name="add-circle-outline"
                   size={16}
-                  color={Theme.colors.secondaryGlow}
+                  color={theme.colors.secondaryGlow}
                 />
                 <Text style={styles.emptyButtonText}>Create Category</Text>
               </Pressable>
@@ -241,10 +303,10 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Theme.colors.background,
+    backgroundColor: theme.colors.background,
   },
   scrollContent: {
     padding: 16,
@@ -257,41 +319,77 @@ const styles = StyleSheet.create({
     gap: 12,
     marginBottom: 12,
   },
+  categoriesSectionHeader: {
+    marginTop: 24,
+  },
   sectionTitleWrap: {
     flex: 1,
   },
   sectionTitle: {
-    fontSize: Theme.fonts.size.lg,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.lg,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
   },
   sectionSubtitle: {
-    fontSize: Theme.fonts.size.xs,
-    color: Theme.colors.textSecondary,
+    fontSize: theme.fonts.size.xs,
+    color: theme.colors.textSecondary,
     marginTop: 2,
+  },
+  themeCard: {
+    padding: 10,
+  },
+  themeOptionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  themeOption: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surfaceSubtle,
+  },
+  themeOptionActive: {
+    backgroundColor: theme.colors.secondary,
+    borderColor: theme.colors.secondary,
+  },
+  themeOptionText: {
+    fontSize: theme.fonts.size.sm,
+    fontWeight: theme.fonts.weight.semibold,
+    color: theme.colors.textSecondary,
+  },
+  themeOptionTextActive: {
+    color: isDark ? '#000' : '#fff',
+    fontWeight: theme.fonts.weight.bold,
   },
   addButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: Theme.colors.secondary,
+    backgroundColor: theme.colors.secondary,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: Theme.radius.md,
-    ...Theme.shadows.glowCyan,
+    borderRadius: theme.radius.md,
+    ...theme.shadows.glowCyan,
   },
   addButtonText: {
-    fontSize: Theme.fonts.size.xs,
-    fontWeight: Theme.fonts.weight.bold,
-    color: '#000',
+    fontSize: theme.fonts.size.xs,
+    fontWeight: theme.fonts.weight.bold,
+    color: isDark ? '#000' : '#fff',
   },
   card: {
-    backgroundColor: Theme.colors.card,
-    borderRadius: Theme.radius.lg,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     paddingHorizontal: 14,
-    ...Theme.shadows.subtle,
+    ...theme.shadows.subtle,
   },
   categoryRow: {
     flexDirection: 'row',
@@ -299,7 +397,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: Theme.colors.border,
+    borderBottomColor: theme.colors.border,
   },
   categoryRowLast: {
     borderBottomWidth: 0,
@@ -314,7 +412,7 @@ const styles = StyleSheet.create({
   iconCircle: {
     width: 36,
     height: 36,
-    borderRadius: Theme.radius.round,
+    borderRadius: theme.radius.round,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -322,13 +420,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   categoryLabel: {
-    fontSize: Theme.fonts.size.md,
-    fontWeight: Theme.fonts.weight.semibold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.md,
+    fontWeight: theme.fonts.weight.semibold,
+    color: theme.colors.text,
   },
   categoryCount: {
-    fontSize: Theme.fonts.size.xs,
-    color: Theme.colors.textMuted,
+    fontSize: theme.fonts.size.xs,
+    color: theme.colors.textMuted,
     marginTop: 2,
   },
   rowActions: {
@@ -339,29 +437,29 @@ const styles = StyleSheet.create({
   iconActionBtn: {
     width: 34,
     height: 34,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
-    backgroundColor: 'rgba(9, 13, 22, 0.5)',
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
   deleteActionBtn: {
-    borderColor: `${Theme.colors.danger}40`,
-    backgroundColor: `${Theme.colors.danger}10`,
+    borderColor: `${theme.colors.danger}40`,
+    backgroundColor: `${theme.colors.danger}10`,
   },
   defaultBadge: {
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: Theme.radius.round,
-    backgroundColor: 'rgba(30, 41, 75, 0.5)',
+    borderRadius: theme.radius.round,
+    backgroundColor: theme.colors.surfaceSubtle,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
   },
   defaultBadgeText: {
     fontSize: 11,
-    color: Theme.colors.textMuted,
-    fontWeight: Theme.fonts.weight.medium,
+    color: theme.colors.textMuted,
+    fontWeight: theme.fonts.weight.medium,
   },
   emptyState: {
     alignItems: 'center',
@@ -371,23 +469,23 @@ const styles = StyleSheet.create({
   emptyIconWrap: {
     width: 48,
     height: 48,
-    borderRadius: Theme.radius.round,
-    backgroundColor: `${Theme.colors.secondary}15`,
+    borderRadius: theme.radius.round,
+    backgroundColor: `${theme.colors.secondary}15`,
     borderWidth: 1,
-    borderColor: Theme.colors.borderGlow,
+    borderColor: theme.colors.borderGlow,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 10,
   },
   emptyTitle: {
-    fontSize: Theme.fonts.size.md,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.md,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
     marginBottom: 4,
   },
   emptySubtitle: {
-    fontSize: Theme.fonts.size.xs,
-    color: Theme.colors.textSecondary,
+    fontSize: theme.fonts.size.xs,
+    color: theme.colors.textSecondary,
     textAlign: 'center',
     lineHeight: 18,
     marginBottom: 14,
@@ -398,20 +496,20 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: Theme.radius.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: Theme.colors.secondaryGlow,
-    backgroundColor: `${Theme.colors.secondary}12`,
+    borderColor: theme.colors.secondaryGlow,
+    backgroundColor: `${theme.colors.secondary}12`,
   },
   emptyButtonText: {
-    fontSize: Theme.fonts.size.xs,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.secondaryGlow,
+    fontSize: theme.fonts.size.xs,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.secondaryGlow,
   },
   groupLabel: {
-    fontSize: Theme.fonts.size.sm,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.textSecondary,
+    fontSize: theme.fonts.size.sm,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.textSecondary,
     marginTop: 24,
     marginBottom: 10,
   },

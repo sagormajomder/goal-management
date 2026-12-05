@@ -2,44 +2,45 @@ import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Theme } from '../../components/Theme';
+import { useTheme } from '../../context/ThemeContext';
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
+  const { theme } = useTheme();
   const tabBarBottomPadding = insets.bottom > 0 ? insets.bottom + 4 : 10;
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Theme.colors.secondaryGlow,
-        tabBarInactiveTintColor: Theme.colors.textMuted,
+        tabBarActiveTintColor: theme.colors.secondaryGlow,
+        tabBarInactiveTintColor: theme.colors.textMuted,
         tabBarShowLabel: true,
         headerShown: true,
         headerStyle: {
-          backgroundColor: Theme.colors.background,
+          backgroundColor: theme.colors.background,
           borderBottomWidth: 1,
-          borderBottomColor: Theme.colors.border,
+          borderBottomColor: theme.colors.border,
           shadowColor: 'transparent', // Remove border shadow on iOS
           elevation: 0, // Remove border shadow on Android
         },
         headerTitleStyle: {
-          color: Theme.colors.text,
-          fontSize: Theme.fonts.size.xl,
-          fontWeight: Theme.fonts.weight.bold,
+          color: theme.colors.text,
+          fontSize: theme.fonts.size.xl,
+          fontWeight: theme.fonts.weight.bold,
         },
         headerTitleAlign: 'left',
         tabBarStyle: {
-          backgroundColor: Theme.colors.card,
+          backgroundColor: theme.colors.card,
           borderTopWidth: 1,
-          borderTopColor: Theme.colors.border,
+          borderTopColor: theme.colors.border,
           height: 54 + tabBarBottomPadding,
           paddingBottom: tabBarBottomPadding,
           paddingTop: 8,
           position: 'relative',
         },
         tabBarLabelStyle: {
-          fontSize: Theme.fonts.size.xs,
-          fontWeight: Theme.fonts.weight.medium,
+          fontSize: theme.fonts.size.xs,
+          fontWeight: theme.fonts.weight.medium,
         }
       }}
     >

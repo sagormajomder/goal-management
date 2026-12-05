@@ -12,11 +12,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Theme } from './Theme';
+import { AppTheme } from './Theme';
 import { CategoryIcon } from './CategoryIcon';
 import { CustomColorPicker } from './CustomColorPicker';
 import { Category, useGoals } from '../context/GoalContext';
 import { useNotification } from '../context/NotificationContext';
+import { useTheme } from '../context/ThemeContext';
 import {
   CategoryIconType,
   extractLatestEmoji,
@@ -85,6 +86,8 @@ export const CategoryBuilderModal: React.FC<CategoryBuilderModalProps> = ({
   const insets = useSafeAreaInsets();
   const { addCategory, editCategory } = useGoals();
   const { showToast } = useNotification();
+  const { theme } = useTheme();
+  const styles = React.useMemo(() => createStyles(theme), [theme]);
 
   const isEdit = Boolean(initialCategory);
 
@@ -232,7 +235,7 @@ export const CategoryBuilderModal: React.FC<CategoryBuilderModalProps> = ({
               <Ionicons
                 name="close"
                 size={20}
-                color={Theme.colors.textSecondary}
+                color={theme.colors.textSecondary}
               />
             </Pressable>
           </View>
@@ -252,7 +255,7 @@ export const CategoryBuilderModal: React.FC<CategoryBuilderModalProps> = ({
                 if (catError) setCatError('');
               }}
               placeholder="Category Name (e.g., Reading)"
-              placeholderTextColor={Theme.colors.textMuted}
+              placeholderTextColor={theme.colors.textMuted}
             />
             {catError ? <Text style={styles.errorText}>{catError}</Text> : null}
 
@@ -311,15 +314,15 @@ export const CategoryBuilderModal: React.FC<CategoryBuilderModalProps> = ({
                   size={14}
                   color={
                     showCustomColorPicker || isUsingCustomColor
-                      ? Theme.colors.text
-                      : Theme.colors.textSecondary
+                      ? theme.colors.text
+                      : theme.colors.textSecondary
                   }
                 />
                 <Text
                   style={[
                     styles.customColorTriggerText,
                     (showCustomColorPicker || isUsingCustomColor) && {
-                      color: Theme.colors.text,
+                      color: theme.colors.text,
                     },
                   ]}
                 >
@@ -409,7 +412,7 @@ export const CategoryBuilderModal: React.FC<CategoryBuilderModalProps> = ({
                         name={presetIcon as any}
                         size={18}
                         color={
-                          isSelected ? color : Theme.colors.textSecondary
+                          isSelected ? color : theme.colors.textSecondary
                         }
                       />
                     </Pressable>
@@ -424,11 +427,11 @@ export const CategoryBuilderModal: React.FC<CategoryBuilderModalProps> = ({
                       styles.emojiPreviewBadge,
                       {
                         borderColor:
-                          iconType === 'emoji' ? color : Theme.colors.border,
+                          iconType === 'emoji' ? color : theme.colors.border,
                         backgroundColor:
                           iconType === 'emoji'
                             ? `${color}18`
-                            : 'rgba(5, 7, 12, 0.5)',
+                            : theme.colors.surfaceMuted,
                       },
                     ]}
                   >
@@ -445,7 +448,7 @@ export const CategoryBuilderModal: React.FC<CategoryBuilderModalProps> = ({
                     value={customEmojiInput}
                     onChangeText={handleCustomEmojiChange}
                     placeholder="Type any emoji from keyboard..."
-                    placeholderTextColor={Theme.colors.textMuted}
+                    placeholderTextColor={theme.colors.textMuted}
                   />
                 </View>
                 {emojiError ? (
@@ -541,20 +544,20 @@ export const CategoryBuilderModal: React.FC<CategoryBuilderModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(5, 7, 12, 0.78)',
+    backgroundColor: theme.colors.overlay,
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: Theme.colors.card,
-    borderTopLeftRadius: Theme.radius.xl,
-    borderTopRightRadius: Theme.radius.xl,
+    backgroundColor: theme.colors.card,
+    borderTopLeftRadius: theme.radius.xl,
+    borderTopRightRadius: theme.radius.xl,
     borderTopWidth: 1,
     borderLeftWidth: 1,
     borderRightWidth: 1,
-    borderColor: Theme.colors.borderGlow,
+    borderColor: theme.colors.borderGlow,
     maxHeight: '86%',
     paddingHorizontal: 18,
     paddingTop: 16,
@@ -565,18 +568,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: Theme.colors.border,
+    borderBottomColor: theme.colors.border,
   },
   headerTitle: {
-    fontSize: Theme.fonts.size.lg,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.lg,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
   },
   closeButton: {
     width: 32,
     height: 32,
-    borderRadius: Theme.radius.round,
-    backgroundColor: 'rgba(9, 13, 22, 0.5)',
+    borderRadius: theme.radius.round,
+    backgroundColor: theme.colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -584,32 +587,32 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   fieldLabel: {
-    fontSize: Theme.fonts.size.xs,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.textSecondary,
+    fontSize: theme.fonts.size.xs,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.textSecondary,
     marginBottom: 8,
   },
   fieldLabelInline: {
     fontSize: 11,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.textSecondary,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.textSecondary,
   },
   input: {
-    backgroundColor: 'rgba(5, 7, 12, 0.8)',
+    backgroundColor: theme.colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
-    borderRadius: Theme.radius.md,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.md,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    color: Theme.colors.text,
-    fontSize: Theme.fonts.size.md,
+    color: theme.colors.text,
+    fontSize: theme.fonts.size.md,
   },
   inputError: {
-    borderColor: Theme.colors.danger,
+    borderColor: theme.colors.danger,
   },
   errorText: {
-    color: Theme.colors.danger,
-    fontSize: Theme.fonts.size.xs,
+    color: theme.colors.danger,
+    fontSize: theme.fonts.size.xs,
     marginTop: 4,
   },
   builderLabelRow: {
@@ -623,22 +626,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(5, 7, 12, 0.65)',
+    backgroundColor: theme.colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
-    borderRadius: Theme.radius.round,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.round,
     paddingHorizontal: 8,
     paddingVertical: 2,
   },
   activeColorMiniDot: {
     width: 10,
     height: 10,
-    borderRadius: Theme.radius.round,
+    borderRadius: theme.radius.round,
   },
   activeColorHexText: {
     fontSize: 10,
-    color: Theme.colors.textSecondary,
-    fontWeight: Theme.fonts.weight.semibold,
+    color: theme.colors.textSecondary,
+    fontWeight: theme.fonts.weight.semibold,
   },
   colorSelectorRow: {
     flexDirection: 'row',
@@ -654,12 +657,12 @@ const styles = StyleSheet.create({
   colorDot: {
     width: 28,
     height: 28,
-    borderRadius: Theme.radius.round,
+    borderRadius: theme.radius.round,
     borderWidth: 1.5,
     borderColor: 'transparent',
   },
   colorDotSelected: {
-    borderColor: Theme.colors.text,
+    borderColor: theme.colors.text,
     transform: [{ scale: 1.15 }],
   },
   customColorTrigger: {
@@ -668,22 +671,22 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: Theme.radius.round,
+    borderRadius: theme.radius.round,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
-    backgroundColor: 'rgba(5, 7, 12, 0.55)',
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surfaceMuted,
   },
   customColorTriggerText: {
     fontSize: 11,
-    color: Theme.colors.textSecondary,
-    fontWeight: Theme.fonts.weight.semibold,
+    color: theme.colors.textSecondary,
+    fontWeight: theme.fonts.weight.semibold,
   },
   modeSegmentedControl: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(5, 7, 12, 0.7)',
-    borderRadius: Theme.radius.sm,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     padding: 2,
     gap: 2,
   },
@@ -693,15 +696,15 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   modeSegmentBtnActive: {
-    backgroundColor: Theme.colors.borderGlow,
+    backgroundColor: theme.colors.borderGlow,
   },
   modeSegmentText: {
     fontSize: 11,
-    color: Theme.colors.textMuted,
-    fontWeight: Theme.fonts.weight.semibold,
+    color: theme.colors.textMuted,
+    fontWeight: theme.fonts.weight.semibold,
   },
   modeSegmentTextActive: {
-    color: Theme.colors.text,
+    color: theme.colors.text,
   },
   presetIconRow: {
     gap: 10,
@@ -711,10 +714,10 @@ const styles = StyleSheet.create({
   iconBox: {
     width: 38,
     height: 38,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
-    backgroundColor: 'rgba(5, 7, 12, 0.4)',
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -729,7 +732,7 @@ const styles = StyleSheet.create({
   emojiPreviewBadge: {
     width: 40,
     height: 40,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -740,7 +743,7 @@ const styles = StyleSheet.create({
   customEmojiTextInput: {
     flex: 1,
     paddingVertical: 8,
-    fontSize: Theme.fonts.size.sm,
+    fontSize: theme.fonts.size.sm,
   },
   presetEmojiText: {
     fontSize: 18,
@@ -751,8 +754,8 @@ const styles = StyleSheet.create({
   },
   previewCaption: {
     fontSize: 10,
-    color: Theme.colors.textMuted,
-    fontWeight: Theme.fonts.weight.semibold,
+    color: theme.colors.textMuted,
+    fontWeight: theme.fonts.weight.semibold,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
@@ -761,7 +764,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-start',
     borderWidth: 1,
-    borderRadius: Theme.radius.md,
+    borderRadius: theme.radius.md,
     paddingHorizontal: 12,
     paddingVertical: 8,
     maxWidth: '100%',
@@ -769,15 +772,15 @@ const styles = StyleSheet.create({
   categoryIconCircle: {
     width: 32,
     height: 32,
-    borderRadius: Theme.radius.round,
+    borderRadius: theme.radius.round,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
   },
   previewChipText: {
-    fontSize: Theme.fonts.size.sm,
-    color: Theme.colors.text,
-    fontWeight: Theme.fonts.weight.semibold,
+    fontSize: theme.fonts.size.sm,
+    color: theme.colors.text,
+    fontWeight: theme.fonts.weight.semibold,
   },
   footer: {
     flexDirection: 'row',
@@ -785,31 +788,31 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: Theme.colors.border,
+    borderTopColor: theme.colors.border,
   },
   cancelButton: {
     paddingVertical: 10,
     paddingHorizontal: 16,
-    borderRadius: Theme.radius.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
+    borderColor: theme.colors.border,
     justifyContent: 'center',
   },
   cancelText: {
-    fontSize: Theme.fonts.size.sm,
-    color: Theme.colors.textSecondary,
-    fontWeight: Theme.fonts.weight.semibold,
+    fontSize: theme.fonts.size.sm,
+    color: theme.colors.textSecondary,
+    fontWeight: theme.fonts.weight.semibold,
   },
   saveButton: {
     flex: 1,
     paddingVertical: 10,
     paddingHorizontal: 16,
-    borderRadius: Theme.radius.md,
+    borderRadius: theme.radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   saveText: {
-    fontSize: Theme.fonts.size.sm,
-    fontWeight: Theme.fonts.weight.bold,
+    fontSize: theme.fonts.size.sm,
+    fontWeight: theme.fonts.weight.bold,
   },
 });

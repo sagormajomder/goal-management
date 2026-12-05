@@ -8,7 +8,8 @@ import {
   LayoutChangeEvent,
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { Theme } from './Theme';
+import { AppTheme } from './Theme';
+import { useTheme } from '../context/ThemeContext';
 import {
   hexToHsl,
   hslToHex,
@@ -32,6 +33,7 @@ interface GradientSliderProps {
   thumbColor: string;
   stops: GradientStop[];
   onChangeRatio: (ratio: number) => void;
+  styles: ReturnType<typeof createStyles>;
 }
 
 const SLIDER_HEIGHT = 24;
@@ -44,6 +46,7 @@ const GradientSlider: React.FC<GradientSliderProps> = ({
   thumbColor,
   stops,
   onChangeRatio,
+  styles,
 }) => {
   const rawId = useId();
   const gradientId = `grad_${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -168,6 +171,8 @@ export const CustomColorPicker: React.FC<CustomColorPickerProps> = ({
   color,
   onChangeColor,
 }) => {
+  const { theme } = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const initialNormalized = normalizeHexColor(color) ?? '#a855f7';
   const [hsl, setHsl] = useState(() => hexToHsl(initialNormalized));
   const [hexDraft, setHexDraft] = useState(initialNormalized.toUpperCase());
@@ -249,6 +254,7 @@ export const CustomColorPicker: React.FC<CustomColorPickerProps> = ({
         ratio={hsl.h / 360}
         thumbColor={pureHueColor}
         stops={HUE_STOPS}
+        styles={styles}
         onChangeRatio={(r) =>
           applyHslChange({ ...hsl, h: Math.round(r * 360) })
         }
@@ -260,6 +266,7 @@ export const CustomColorPicker: React.FC<CustomColorPickerProps> = ({
         ratio={hsl.s / 100}
         thumbColor={activeHex}
         stops={saturationStops}
+        styles={styles}
         onChangeRatio={(r) =>
           applyHslChange({ ...hsl, s: Math.round(r * 100) })
         }
@@ -271,6 +278,7 @@ export const CustomColorPicker: React.FC<CustomColorPickerProps> = ({
         ratio={lightnessRatio}
         thumbColor={activeHex}
         stops={lightnessStops}
+        styles={styles}
         onChangeRatio={(r) =>
           applyHslChange({
             ...hsl,
@@ -289,7 +297,7 @@ export const CustomColorPicker: React.FC<CustomColorPickerProps> = ({
             onChangeText={handleHexChange}
             onBlur={handleHexBlur}
             placeholder="#A855F7"
-            placeholderTextColor={Theme.colors.textMuted}
+            placeholderTextColor={theme.colors.textMuted}
             autoCapitalize="characters"
             autoCorrect={false}
             maxLength={7}
@@ -303,13 +311,13 @@ export const CustomColorPicker: React.FC<CustomColorPickerProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   container: {
     marginTop: 10,
-    backgroundColor: 'rgba(5, 7, 12, 0.55)',
+    backgroundColor: theme.colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
-    borderRadius: Theme.radius.md,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.md,
     padding: 12,
     gap: 10,
   },
@@ -323,13 +331,13 @@ const styles = StyleSheet.create({
   },
   sliderLabel: {
     fontSize: 11,
-    color: Theme.colors.textSecondary,
-    fontWeight: Theme.fonts.weight.semibold,
+    color: theme.colors.textSecondary,
+    fontWeight: theme.fonts.weight.semibold,
   },
   sliderValue: {
     fontSize: 11,
-    color: Theme.colors.textMuted,
-    fontWeight: Theme.fonts.weight.medium,
+    color: theme.colors.textMuted,
+    fontWeight: theme.fonts.weight.medium,
   },
   sliderTrackHitArea: {
     height: SLIDER_HEIGHT + 6,
@@ -341,7 +349,7 @@ const styles = StyleSheet.create({
     borderRadius: SLIDER_HEIGHT / 2,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
+    borderColor: theme.colors.border,
   },
   sliderThumb: {
     position: 'absolute',
@@ -365,41 +373,41 @@ const styles = StyleSheet.create({
   swatchBox: {
     width: 38,
     height: 38,
-    borderRadius: Theme.radius.sm,
+    borderRadius: theme.radius.sm,
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.35)',
+    borderColor: theme.colors.borderGlow,
   },
   hexInputWrap: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(9, 13, 22, 0.85)',
+    backgroundColor: theme.colors.card,
     borderWidth: 1,
-    borderColor: Theme.colors.border,
-    borderRadius: Theme.radius.sm,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.sm,
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
   hexLabel: {
     fontSize: 11,
-    color: Theme.colors.textMuted,
-    fontWeight: Theme.fonts.weight.semibold,
+    color: theme.colors.textMuted,
+    fontWeight: theme.fonts.weight.semibold,
   },
   hexInput: {
-    color: Theme.colors.text,
-    fontSize: Theme.fonts.size.sm,
-    fontWeight: Theme.fonts.weight.bold,
+    color: theme.colors.text,
+    fontSize: theme.fonts.size.sm,
+    fontWeight: theme.fonts.weight.bold,
     minWidth: 92,
     textAlign: 'right',
     paddingVertical: 2,
   },
   hexInputInvalid: {
-    color: Theme.colors.danger,
+    color: theme.colors.danger,
   },
   hexHint: {
     fontSize: 10,
-    color: Theme.colors.danger,
+    color: theme.colors.danger,
     marginTop: -4,
   },
 });

@@ -4,9 +4,10 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GoalForm } from '../../../components/GoalForm';
-import { Theme } from '../../../components/Theme';
+import { AppTheme } from '../../../components/Theme';
 import { useGoals } from '../../../context/GoalContext';
 import { useNotification } from '../../../context/NotificationContext';
+import { useTheme } from '../../../context/ThemeContext';
 
 export default function EditGoalScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -14,6 +15,8 @@ export default function EditGoalScreen() {
   const insets = useSafeAreaInsets();
   const { goals, deleteGoal } = useGoals();
   const { showNotification, showToast } = useNotification();
+  const { theme, isDark } = useTheme();
+  const styles = React.useMemo(() => createStyles(theme, isDark), [theme, isDark]);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
   const goal = goals.find((g) => g.id === id);
@@ -82,7 +85,7 @@ export default function EditGoalScreen() {
         <Ionicons
           name="alert-circle-outline"
           size={48}
-          color={Theme.colors.danger}
+          color={theme.colors.danger}
         />
         <Text style={styles.errorText}>Goal not found</Text>
         <Pressable onPress={() => router.back()} style={styles.backButton}>
@@ -103,7 +106,7 @@ export default function EditGoalScreen() {
             pressed && { opacity: 0.7 },
           ]}
         >
-          <Ionicons name="chevron-back" size={24} color={Theme.colors.text} />
+          <Ionicons name="chevron-back" size={24} color={theme.colors.text} />
           <Text style={styles.navBackText}>Back</Text>
         </Pressable>
         <Text style={styles.navTitle} numberOfLines={1}>
@@ -120,7 +123,7 @@ export default function EditGoalScreen() {
           <Ionicons
             name="trash-outline"
             size={20}
-            color={Theme.colors.danger}
+            color={theme.colors.danger}
           />
         </Pressable>
       </View>
@@ -154,10 +157,10 @@ export default function EditGoalScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Theme.colors.background,
+    backgroundColor: theme.colors.background,
   },
   navBar: {
     flexDirection: 'row',
@@ -166,8 +169,8 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     paddingHorizontal: 16,
     borderBottomWidth: 1,
-    borderBottomColor: Theme.colors.border,
-    backgroundColor: Theme.colors.background,
+    borderBottomColor: theme.colors.border,
+    backgroundColor: theme.colors.background,
   },
   backArrow: {
     flexDirection: 'row',
@@ -176,14 +179,14 @@ const styles = StyleSheet.create({
     width: 68,
   },
   navBackText: {
-    color: Theme.colors.text,
-    fontSize: Theme.fonts.size.md,
-    fontWeight: Theme.fonts.weight.medium,
+    color: theme.colors.text,
+    fontSize: theme.fonts.size.md,
+    fontWeight: theme.fonts.weight.medium,
   },
   navTitle: {
-    fontSize: Theme.fonts.size.lg,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.lg,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
     textAlign: 'center',
     flex: 1,
   },
@@ -194,27 +197,27 @@ const styles = StyleSheet.create({
   },
   errorContainer: {
     flex: 1,
-    backgroundColor: Theme.colors.background,
+    backgroundColor: theme.colors.background,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
   errorText: {
-    fontSize: Theme.fonts.size.lg,
-    color: Theme.colors.textSecondary,
-    fontWeight: Theme.fonts.weight.bold,
+    fontSize: theme.fonts.size.lg,
+    color: theme.colors.textSecondary,
+    fontWeight: theme.fonts.weight.bold,
     marginTop: 12,
     marginBottom: 20,
   },
   backButton: {
-    backgroundColor: Theme.colors.secondary,
+    backgroundColor: theme.colors.secondary,
     paddingHorizontal: 20,
     paddingVertical: 10,
-    borderRadius: Theme.radius.md,
+    borderRadius: theme.radius.md,
   },
   backButtonText: {
-    color: '#000',
-    fontWeight: Theme.fonts.weight.bold,
-    fontSize: Theme.fonts.size.md,
+    color: isDark ? '#000' : '#fff',
+    fontWeight: theme.fonts.weight.bold,
+    fontSize: theme.fonts.size.md,
   },
 });

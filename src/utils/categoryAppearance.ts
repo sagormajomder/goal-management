@@ -200,3 +200,18 @@ export function ensureVisibleOnDark(hex: string): string {
   const { h, s } = hexToHsl(normalized);
   return hslToHex(h, s, 60);
 }
+
+/**
+ * Ensures custom category colors remain legible on either dark or light card surfaces.
+ */
+export function ensureVisibleOnSurface(hex: string, isDark: boolean): string {
+  const normalized = normalizeHexColor(hex);
+  if (!normalized) return hex;
+  if (isDark) {
+    return ensureVisibleOnDark(normalized);
+  }
+  if (getRelativeLuminance(normalized) <= 0.65) return normalized;
+
+  const { h, s } = hexToHsl(normalized);
+  return hslToHex(h, s, 38);
+}

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
   Animated,
   Modal,
@@ -10,7 +10,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Theme } from './Theme';
+import { AppTheme } from './Theme';
+import { useTheme } from '../context/ThemeContext';
 import { getContrastTextColor } from '../utils/categoryAppearance';
 
 export type NotificationVariant =
@@ -43,41 +44,43 @@ export interface NotificationToastData {
   icon?: keyof typeof Ionicons.glyphMap;
 }
 
-const VARIANT_CONFIG: Record<
+const getVariantConfig = (
+  theme: AppTheme,
+): Record<
   NotificationVariant,
   { color: string; glowColor: string; icon: keyof typeof Ionicons.glyphMap; badgeLabel: string }
-> = {
+> => ({
   success: {
-    color: Theme.colors.successGlow,
-    glowColor: Theme.colors.success,
+    color: theme.colors.successGlow,
+    glowColor: theme.colors.success,
     icon: 'checkmark-circle',
     badgeLabel: 'Success',
   },
   info: {
-    color: Theme.colors.secondaryGlow,
-    glowColor: Theme.colors.secondary,
+    color: theme.colors.secondaryGlow,
+    glowColor: theme.colors.secondary,
     icon: 'sparkles',
     badgeLabel: 'Notice',
   },
   warning: {
-    color: Theme.colors.warning,
-    glowColor: Theme.colors.warning,
+    color: theme.colors.warning,
+    glowColor: theme.colors.warning,
     icon: 'warning',
     badgeLabel: 'Heads Up',
   },
   danger: {
-    color: Theme.colors.danger,
-    glowColor: Theme.colors.danger,
+    color: theme.colors.danger,
+    glowColor: theme.colors.danger,
     icon: 'trash',
     badgeLabel: 'Confirm Action',
   },
   error: {
-    color: Theme.colors.danger,
-    glowColor: Theme.colors.danger,
+    color: theme.colors.danger,
+    glowColor: theme.colors.danger,
     icon: 'alert-circle',
     badgeLabel: 'Error',
   },
-};
+});
 
 interface NotificationPopupProps {
   visible: boolean;
@@ -90,6 +93,8 @@ export const NotificationPopup: React.FC<NotificationPopupProps> = ({
   data,
   onDismiss,
 }) => {
+  const { theme } = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const backdropOpacity = useRef(new Animated.Value(0)).current;
   const cardScale = useRef(new Animated.Value(0.9)).current;
   const cardTranslateY = useRef(new Animated.Value(16)).current;
@@ -127,7 +132,7 @@ export const NotificationPopup: React.FC<NotificationPopupProps> = ({
   if (!data) return null;
 
   const variant = data.variant ?? 'info';
-  const config = VARIANT_CONFIG[variant];
+  const config = getVariantConfig(theme)[variant];
   const iconName = data.icon ?? config.icon;
   const dismissible = data.dismissible !== false;
   const actions: NotificationAction[] =
@@ -197,7 +202,7 @@ export const NotificationPopup: React.FC<NotificationPopupProps> = ({
               <Ionicons
                 name="close"
                 size={18}
-                color={Theme.colors.textSecondary}
+                color={theme.colors.textSecondary}
               />
             </Pressable>
           )}
@@ -263,7 +268,7 @@ export const NotificationPopup: React.FC<NotificationPopupProps> = ({
               const isCancel = btnStyle === 'cancel';
 
               const primaryBg =
-                variant === 'info' ? Theme.colors.secondary : config.glowColor;
+                variant === 'info' ? theme.colors.secondary : config.glowColor;
               const primaryText = getContrastTextColor(primaryBg);
 
               return (
@@ -282,8 +287,8 @@ export const NotificationPopup: React.FC<NotificationPopupProps> = ({
                     !isPrimary &&
                       !isDestructive &&
                       !isCancel && {
-                        backgroundColor: `${Theme.colors.primary}22`,
-                        borderColor: `${Theme.colors.primaryGlow}55`,
+                        backgroundColor: `${theme.colors.primary}22`,
+                        borderColor: `${theme.colors.primaryGlow}55`,
                       },
                     pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
                   ]}
@@ -293,10 +298,10 @@ export const NotificationPopup: React.FC<NotificationPopupProps> = ({
                       styles.actionButtonText,
                       isPrimary && { color: primaryText },
                       isDestructive && { color: '#ffffff' },
-                      isCancel && { color: Theme.colors.textSecondary },
+                      isCancel && { color: theme.colors.textSecondary },
                       !isPrimary &&
                         !isDestructive &&
-                        !isCancel && { color: Theme.colors.text },
+                        !isCancel && { color: theme.colors.text },
                     ]}
                     numberOfLines={1}
                   >
@@ -321,6 +326,8 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({
   toast,
   onDismiss,
 }) => {
+  const { theme } = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
   const translateY = useRef(new Animated.Value(-90)).current;
   const opacity = useRef(new Animated.Value(0)).current;
@@ -349,7 +356,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({
   if (!toast) return null;
 
   const variant = toast.variant ?? 'success';
-  const config = VARIANT_CONFIG[variant];
+  const config = getVariantConfig(theme)[variant];
   const iconName = toast.icon ?? config.icon;
   const topOffset = Math.max(insets.top + 8, Platform.OS === 'ios' ? 48 : 16);
 
@@ -390,7 +397,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({
           <Ionicons
             name="close"
             size={16}
-            color={Theme.colors.textMuted}
+            color={theme.colors.textMuted}
             style={styles.toastClose}
           />
         </Pressable>
@@ -399,7 +406,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (theme: AppTheme) => StyleSheet.create({
   overlayRoot: {
     flex: 1,
     justifyContent: 'center',
@@ -408,13 +415,13 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(5, 7, 12, 0.8)',
+    backgroundColor: theme.colors.overlay,
   },
   cardContainer: {
     width: '100%',
     maxWidth: 380,
-    backgroundColor: Theme.colors.card,
-    borderRadius: Theme.radius.xl,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.xl,
     borderWidth: 1,
     paddingHorizontal: 24,
     paddingTop: 28,
@@ -423,7 +430,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 14 },
-    shadowOpacity: 0.55,
+    shadowOpacity: 0.35,
     shadowRadius: 24,
     elevation: 16,
   },
@@ -443,17 +450,17 @@ const styles = StyleSheet.create({
     right: 14,
     width: 30,
     height: 30,
-    borderRadius: Theme.radius.round,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderRadius: theme.radius.round,
+    backgroundColor: theme.colors.surfaceSubtle,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: theme.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconOuterHalo: {
     width: 68,
     height: 68,
-    borderRadius: Theme.radius.round,
+    borderRadius: theme.radius.round,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -462,7 +469,7 @@ const styles = StyleSheet.create({
   iconInnerCircle: {
     width: 48,
     height: 48,
-    borderRadius: Theme.radius.round,
+    borderRadius: theme.radius.round,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -473,31 +480,31 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: Theme.radius.round,
+    borderRadius: theme.radius.round,
     borderWidth: 1,
     marginBottom: 12,
   },
   statusDot: {
     width: 6,
     height: 6,
-    borderRadius: Theme.radius.round,
+    borderRadius: theme.radius.round,
   },
   statusPillText: {
     fontSize: 10,
-    fontWeight: Theme.fonts.weight.bold,
+    fontWeight: theme.fonts.weight.bold,
     textTransform: 'uppercase',
     letterSpacing: 0.8,
   },
   title: {
-    fontSize: Theme.fonts.size.xl,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.xl,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
     textAlign: 'center',
     lineHeight: 26,
   },
   message: {
-    fontSize: Theme.fonts.size.sm,
-    color: Theme.colors.textSecondary,
+    fontSize: theme.fonts.size.sm,
+    color: theme.colors.textSecondary,
     textAlign: 'center',
     lineHeight: 21,
     marginTop: 8,
@@ -516,7 +523,7 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     minHeight: 46,
-    borderRadius: Theme.radius.md,
+    borderRadius: theme.radius.md,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -527,16 +534,16 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   cancelButton: {
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    borderColor: Theme.colors.borderGlow,
+    backgroundColor: theme.colors.surfaceSubtle,
+    borderColor: theme.colors.borderGlow,
   },
   destructiveButton: {
-    backgroundColor: Theme.colors.danger,
+    backgroundColor: theme.colors.danger,
     borderColor: '#fb7185',
   },
   actionButtonText: {
-    fontSize: Theme.fonts.size.sm,
-    fontWeight: Theme.fonts.weight.bold,
+    fontSize: theme.fonts.size.sm,
+    fontWeight: theme.fonts.weight.bold,
   },
   toastHost: {
     position: 'absolute',
@@ -548,12 +555,12 @@ const styles = StyleSheet.create({
   toastCard: {
     width: '100%',
     maxWidth: 440,
-    backgroundColor: 'rgba(19, 27, 46, 0.96)',
-    borderRadius: Theme.radius.lg,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.45,
+    shadowOpacity: 0.3,
     shadowRadius: 16,
     elevation: 12,
   },
@@ -567,7 +574,7 @@ const styles = StyleSheet.create({
   toastIconBadge: {
     width: 36,
     height: 36,
-    borderRadius: Theme.radius.round,
+    borderRadius: theme.radius.round,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -576,13 +583,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   toastTitle: {
-    fontSize: Theme.fonts.size.sm,
-    fontWeight: Theme.fonts.weight.bold,
-    color: Theme.colors.text,
+    fontSize: theme.fonts.size.sm,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
   },
   toastMessage: {
-    fontSize: Theme.fonts.size.xs,
-    color: Theme.colors.textSecondary,
+    fontSize: theme.fonts.size.xs,
+    color: theme.colors.textSecondary,
     marginTop: 2,
     lineHeight: 16,
   },
