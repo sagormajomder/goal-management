@@ -200,5 +200,3 @@ export const LightTheme: typeof DarkTheme = {
 };
 
 export type AppTheme = typeof DarkTheme;
-
-export const Theme = DarkTheme;

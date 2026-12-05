@@ -1,6 +1,6 @@
 import React from 'react';
 import { Text, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { CategoryIconType, isEmojiIcon } from '../utils/categoryAppearance';
 
 interface CategoryIconProps {

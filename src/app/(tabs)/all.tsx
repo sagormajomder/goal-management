@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
@@ -66,36 +66,41 @@ export default function AllGoalsScreen() {
     router.push(`/goal/edit/${goal.id}` as any);
   };
 
-  // Filter & Sort goals
-  const processedGoals = goals
-    .filter(goal => {
-      // 1. Search Query filter
-      const matchesSearch =
-        goal.title.toLowerCase().includes(search.toLowerCase()) ||
-        goal.description.toLowerCase().includes(search.toLowerCase());
+  const categoryMap = useMemo(
+    () => new Map(categories.map(c => [c.id, c])),
+    [categories],
+  );
 
-      // 2. Status filter
-      if (filter === 'completed') return matchesSearch && goal.completed;
-      if (filter === 'pending') return matchesSearch && !goal.completed;
-      return matchesSearch;
-    })
-    .sort((a, b) => {
-      // 3. Sorting
-      if (sortBy === 'newest') {
-        return (
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-        );
-      } else {
-        // Priority high > medium > low
-        const priorityWeight = { high: 3, medium: 2, low: 1 };
+  // Filter & Sort goals
+  const processedGoals = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const priorityWeight = { high: 3, medium: 2, low: 1 };
+
+    return goals
+      .filter(goal => {
+        const matchesSearch =
+          !query ||
+          goal.title.toLowerCase().includes(query) ||
+          goal.description.toLowerCase().includes(query);
+
+        if (filter === 'completed') return matchesSearch && goal.completed;
+        if (filter === 'pending') return matchesSearch && !goal.completed;
+        return matchesSearch;
+      })
+      .sort((a, b) => {
+        if (sortBy === 'newest') {
+          return (
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+        }
         return priorityWeight[b.priority] - priorityWeight[a.priority];
-      }
-    });
+      });
+  }, [goals, search, filter, sortBy]);
 
   // Render Goal Card
   const renderGoalItem = ({ item }: { item: Goal }) => {
     const priorityColor = theme.colors.priority[item.priority];
-    const cat = categories.find(c => c.id === item.category) ||
+    const cat = categoryMap.get(item.category) ||
       categories[0] || {
         label: 'Personal',
         icon: 'person-outline',

@@ -9,8 +9,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppTheme } from './Theme';
+import { ToggleSwitch } from './ToggleSwitch';
 import { useTheme } from '../context/ThemeContext';
 import {
   GoalReminder,
@@ -287,23 +288,11 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
           </View>
         </View>
 
-        <Pressable
-          onPress={handleToggleEnabled}
-          hitSlop={8}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: value.enabled }}
-          style={[
-            styles.switchBase,
-            value.enabled && styles.switchBaseActive,
-          ]}
-        >
-            <View
-              style={[
-                styles.switchThumb,
-                value.enabled && styles.switchThumbActive,
-              ]}
-            />
-          </Pressable>
+        <ToggleSwitch
+          value={value.enabled}
+          onValueChange={handleToggleEnabled}
+          accessibilityLabel="Goal Reminder"
+        />
         </View>
       )}
 
@@ -1052,30 +1041,6 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   toggleSubtitleActive: {
     color: theme.colors.primaryGlow,
     fontWeight: theme.fonts.weight.medium,
-  },
-  switchBase: {
-    width: 48,
-    height: 26,
-    borderRadius: theme.radius.round,
-    backgroundColor: theme.colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    padding: 2,
-    justifyContent: 'center',
-  },
-  switchBaseActive: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primaryGlow,
-  },
-  switchThumb: {
-    width: 20,
-    height: 20,
-    borderRadius: theme.radius.round,
-    backgroundColor: theme.colors.textSecondary,
-  },
-  switchThumbActive: {
-    backgroundColor: theme.colors.onPrimary,
-    transform: [{ translateX: 22 }],
   },
   configCard: {
     marginTop: 10,

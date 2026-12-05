@@ -1,21 +1,31 @@
-# Goal Management v2.0.0 — What's New (Play Store Release Notes)
+# Goal Management v2.1.0 — What's New (Play Store Release Notes)
 
 ## 1. Ready-to-Paste Play Store "What's new" Text (Under 500 Characters)
 
 Use the block below directly in Google Play Console's **Release notes (en-US)** field (maximum 500 characters):
 
 ```text
-Major v2.0.0 Update!
-• Smart Local Reminders: Once, Daily, Weekly & Monthly alerts with custom notes and tap-to-open goal details
-• Completion Calendar & Logs: Interactive monthly calendar plus All, Weekly & Monthly grouped history
-• Custom Categories: Create categories with icons, emojis & a live HSL/Hex color picker
-• Themes & Settings: Switch System, Light & Dark modes and manage permissions
-• Welcome Tour & Starter Goals: 5-step onboarding guide + 6 starter goals
+What's New in v2.1.0:
+• Export & Share Backups: Save your goals, streaks, completion history, categories & reminders as a JSON file on your device or share via WhatsApp, Telegram, Gmail & Drive
+• Smart Import & Restore: Import from a backup file or paste JSON with a live preview
+• Merge or Replace: Safely merge new goals without duplicates or do a full device restore
+• Automatic Reminder Rescheduling: Restored goals automatically re-register their local reminders
 ```
 
 ---
 
-## 2. Detailed Summary of New Features Added in v2.0.0
+## 2. Detailed Summary of New Features Added in v2.1.0
+
+### Data Backup, Export & Restore (JSON)
+- **Save Backup to Device:** Export all goals, recurring completion history, streak records, custom categories, and reminder schedules to any folder on your device using the system storage picker—no broad storage permissions required.
+- **Share Backup to Apps:** Send your `.json` backup directly via the system share sheet to WhatsApp, Telegram, Gmail, Google Drive, or any compatible app.
+- **Import from File or Paste JSON:** Restore from any `.json` backup file on your device or paste exported JSON text directly.
+- **Live Preview & Safe Merge / Replace:** Inspect goal counts, recurring habits, custom categories, and best streak before importing, then choose **Merge with Existing Data** (skips duplicates) or **Replace All Data** (full restore).
+- **Auto Reminder Rescheduling:** Imported active reminders are automatically rescheduled on your device.
+
+---
+
+## 3. Previous Highlights (v2.0.0)
 
 ### Smart Goal Reminders & Local Notifications
 - **Flexible Repeat Schedules:** Set reminders for **Once** (specific date & time with quick chips like *In 15m*, *In 1 hour*, *Tonight 8 PM*, *Tomorrow 9 AM*), **Daily**, **Weekly** (pick individual days or presets like *Weekdays*, *Weekends*, *M / W / F*, *Every Day*), or **Monthly** (1st–28th).

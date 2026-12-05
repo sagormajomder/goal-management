@@ -49,6 +49,7 @@ You can grant, deny, or revoke notification permission at any time in your devic
 Because all app data resides solely on your device, you have complete control over your data at all times:
 - **Delete specific items:** Remove individual goals, completion logs, or custom categories directly inside the app.
 - **Delete all app data:** Clear the app's storage in your device settings or uninstall Goal Management to permanently erase all locally stored data and cancel pending local reminders.
+- **User-initiated backup & restore:** You can optionally export your data to a local `.json` file, share it to another app using your device's system share sheet, or import a `.json` backup file via the system file picker. These actions are strictly user-initiated, require no broad storage permissions, and never send data to our servers.
 
 ---
 

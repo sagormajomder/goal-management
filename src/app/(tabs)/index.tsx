@@ -7,12 +7,12 @@ import {
   Pressable,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppTheme } from '../../components/Theme';
 import { useGoals } from '../../context/GoalContext';
 import { useTheme } from '../../context/ThemeContext';
 import { CircularProgress } from '../../components/CircularProgress';
-import { parseValidDate, toLocalDateKey } from '../../utils/dateUtils';
+import { collectCompletedDateKeys, toLocalDateKey } from '../../utils/dateUtils';
 import { formatReminderCompact } from '../../utils/reminderFormatting';
 
 const PRIORITY_WEIGHT = { high: 3, medium: 2, low: 1 };
@@ -31,37 +31,33 @@ export default function DashboardScreen() {
   const percentage = Math.round(completionRate * 100);
 
   // Get unique dates when goals were completed under V2 schema
-  const completedDates = new Set<string>();
-  goals.forEach(g => {
-    if (g.completedDates) {
-      g.completedDates.forEach(d => {
-        const parsed = parseValidDate(d);
-        if (parsed) {
-          completedDates.add(toLocalDateKey(parsed));
-        }
-      });
-    }
-  });
+  const completedDates = useMemo(
+    () => collectCompletedDateKeys(goals),
+    [goals],
+  );
 
   // Generate last 7 days of activity
-  const getLast7Days = () => {
-    const days = [];
+  const last7Days = useMemo(() => {
+    const days: Date[] = [];
     for (let i = 6; i >= 0; i--) {
       const d = new Date();
       d.setDate(d.getDate() - i);
       days.push(d);
     }
     return days;
-  };
+  }, [goals]);
 
-  const last7Days = getLast7Days();
   const todayStr = toLocalDateKey(new Date());
 
   // Get today's brief focus (top 3 highest-priority pending goals)
-  const todayFocus = goals
-    .filter((g) => !g.completed)
-    .sort((a, b) => PRIORITY_WEIGHT[b.priority] - PRIORITY_WEIGHT[a.priority])
-    .slice(0, 3);
+  const todayFocus = useMemo(
+    () =>
+      goals
+        .filter((g) => !g.completed)
+        .sort((a, b) => PRIORITY_WEIGHT[b.priority] - PRIORITY_WEIGHT[a.priority])
+        .slice(0, 3),
+    [goals],
+  );
 
   // Formatted date header
   const todayDateFormatted = new Date().toLocaleDateString(undefined, {

@@ -9,7 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppTheme } from './Theme';
 import { useTheme } from '../context/ThemeContext';
@@ -83,7 +83,9 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
   };
 
   const handleTurnOff = () => {
-    onSave({ ...draft, enabled: false });
+    if (value.enabled) {
+      onSave({ ...draft, enabled: false });
+    }
     onClose();
   };
 

@@ -9,11 +9,12 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppTheme } from './Theme';
 import { CategoryIcon } from './CategoryIcon';
 import { CategoryBuilderModal } from './CategoryBuilderModal';
 import { ReminderModal } from './ReminderModal';
+import { ToggleSwitch } from './ToggleSwitch';
 import { Goal, useGoals } from '../context/GoalContext';
 import { useNotification } from '../context/NotificationContext';
 import { useTheme } from '../context/ThemeContext';
@@ -408,27 +409,17 @@ export const GoalForm: React.FC<GoalFormProps> = ({
                   : 'Enable to track multiple completions over time'}
               </Text>
             </View>
-            <Pressable
-              onPress={() => {
+            <ToggleSwitch
+              value={isRecurring}
+              accessibilityLabel="Recurring Goal"
+              onValueChange={() => {
                 const nextRecurring = !isRecurring;
                 setIsRecurring(nextRecurring);
                 if (!reminder.enabled && !reminderTouched) {
                   setReminder(createDefaultReminder(nextRecurring));
                 }
               }}
-              hitSlop={8}
-              style={[
-                styles.switchBase,
-                isRecurring && styles.switchBaseActive,
-              ]}
-            >
-              <View
-                style={[
-                  styles.switchThumb,
-                  isRecurring && styles.switchThumbActive,
-                ]}
-              />
-            </Pressable>
+            />
           </View>
 
           {/* Compact Reminder Trigger Row (opens ReminderModal) */}
@@ -795,30 +786,6 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     fontSize: 11,
     color: theme.colors.textSecondary,
     marginTop: 4,
-  },
-  switchBase: {
-    width: 48,
-    height: 26,
-    borderRadius: theme.radius.round,
-    backgroundColor: theme.colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    padding: 2,
-    justifyContent: 'center',
-  },
-  switchBaseActive: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primaryGlow,
-  },
-  switchThumb: {
-    width: 20,
-    height: 20,
-    borderRadius: theme.radius.round,
-    backgroundColor: theme.colors.textSecondary,
-  },
-  switchThumbActive: {
-    backgroundColor: theme.colors.onPrimary,
-    transform: [{ translateX: 22 }],
   },
   reminderRow: {
     flexDirection: 'row',

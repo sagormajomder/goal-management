@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import type Ionicons from '@expo/vector-icons/Ionicons';
 import { ImageSourcePropType } from 'react-native';
 import type { AppTheme } from '../components/Theme';
 

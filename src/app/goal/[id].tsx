@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
@@ -11,6 +11,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CategoryIcon } from '../../components/CategoryIcon';
 import { CompletionCalendar } from '../../components/CompletionCalendar';
+import { GoalNotFoundView } from '../../components/GoalNotFoundView';
 import { AppTheme } from '../../components/Theme';
 import { useGoals } from '../../context/GoalContext';
 import { useNotification } from '../../context/NotificationContext';
@@ -144,19 +145,7 @@ export default function GoalDetailsScreen() {
   }, [sortedHistory, logViewMode]);
 
   if (!goal) {
-    return (
-      <View style={styles.errorContainer}>
-        <Ionicons
-          name='alert-circle-outline'
-          size={48}
-          color={theme.colors.danger}
-        />
-        <Text style={styles.errorText}>Goal not found</Text>
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
-          <Text style={styles.backButtonText}>Go Back</Text>
-        </Pressable>
-      </View>
-    );
+    return <GoalNotFoundView onBack={() => router.back()} />;
   }
 
   // Find category
@@ -176,25 +165,20 @@ export default function GoalDetailsScreen() {
 
   // Statistics Calculations
   const now = new Date();
+  const nowMs = now.getTime();
   const oneDayMs = 24 * 60 * 60 * 1000;
 
-  // 1. Weekly Completions (Last 7 Days)
-  const weeklyCount = completedDates.filter(dateStr => {
-    const d = new Date(dateStr);
-    return now.getTime() - d.getTime() <= 7 * oneDayMs;
-  }).length;
-
-  // 2. Monthly Completions (Last 30 Days)
-  const monthlyCount = completedDates.filter(dateStr => {
-    const d = new Date(dateStr);
-    return now.getTime() - d.getTime() <= 30 * oneDayMs;
-  }).length;
-
-  // 3. Yearly Completions (Last 365 Days)
-  const yearlyCount = completedDates.filter(dateStr => {
-    const d = new Date(dateStr);
-    return now.getTime() - d.getTime() <= 365 * oneDayMs;
-  }).length;
+  let weeklyCount = 0;
+  let monthlyCount = 0;
+  let yearlyCount = 0;
+  for (const dateStr of completedDates) {
+    const parsed = parseValidDate(dateStr);
+    if (!parsed) continue;
+    const ageMs = nowMs - parsed.getTime();
+    if (ageMs <= 7 * oneDayMs) weeklyCount++;
+    if (ageMs <= 30 * oneDayMs) monthlyCount++;
+    if (ageMs <= 365 * oneDayMs) yearlyCount++;
+  }
 
   const totalCompletions = completedDates.length;
 
@@ -329,7 +313,7 @@ export default function GoalDetailsScreen() {
           <Ionicons
             name='create-outline'
             size={20}
-            color={theme.colors.secondaryGlow}
+            color={theme.colors.primaryGlow}
           />
           <Text style={styles.navEditText}>Edit</Text>
         </Pressable>
@@ -786,31 +770,6 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,
-  },
-  errorContainer: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  errorText: {
-    fontSize: theme.fonts.size.lg,
-    color: theme.colors.textSecondary,
-    fontWeight: theme.fonts.weight.bold,
-    marginTop: 12,
-    marginBottom: 20,
-  },
-  backButton: {
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: theme.radius.md,
-  },
-  backButtonText: {
-    color: theme.colors.onPrimary,
-    fontWeight: theme.fonts.weight.bold,
-    fontSize: theme.fonts.size.md,
   },
   navBar: {
     flexDirection: 'row',

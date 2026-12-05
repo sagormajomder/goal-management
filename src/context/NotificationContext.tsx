@@ -13,7 +13,7 @@ import {
   NotificationToastData,
   NotificationVariant,
 } from '../components/NotificationPopup';
-import { Ionicons } from '@expo/vector-icons';
+import type Ionicons from '@expo/vector-icons/Ionicons';
 
 interface ToastOptions {
   title: string;

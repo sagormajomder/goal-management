@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GoalForm } from '../../../components/GoalForm';
+import { GoalNotFoundView } from '../../../components/GoalNotFoundView';
 import { AppTheme } from '../../../components/Theme';
 import { useGoals } from '../../../context/GoalContext';
 import { useNotification } from '../../../context/NotificationContext';
@@ -80,19 +81,7 @@ export default function EditGoalScreen() {
   };
 
   if (!goal) {
-    return (
-      <View style={styles.errorContainer}>
-        <Ionicons
-          name="alert-circle-outline"
-          size={48}
-          color={theme.colors.danger}
-        />
-        <Text style={styles.errorText}>Goal not found</Text>
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
-          <Text style={styles.backButtonText}>Go Back</Text>
-        </Pressable>
-      </View>
-    );
+    return <GoalNotFoundView onBack={() => router.back()} />;
   }
 
   return (
@@ -194,30 +183,5 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     width: 68,
     alignItems: 'flex-end',
     justifyContent: 'center',
-  },
-  errorContainer: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  errorText: {
-    fontSize: theme.fonts.size.lg,
-    color: theme.colors.textSecondary,
-    fontWeight: theme.fonts.weight.bold,
-    marginTop: 12,
-    marginBottom: 20,
-  },
-  backButton: {
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: theme.radius.md,
-  },
-  backButtonText: {
-    color: theme.colors.onPrimary,
-    fontWeight: theme.fonts.weight.bold,
-    fontSize: theme.fonts.size.md,
   },
 });

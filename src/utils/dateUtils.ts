@@ -81,3 +81,22 @@ export function formatMonthYear(year: number, monthIndex: number): string {
     year: 'numeric',
   });
 }
+
+/**
+ * Collects unique local YYYY-MM-DD completion date keys across a list of goals.
+ */
+export function collectCompletedDateKeys(
+  goals: ReadonlyArray<{ completedDates?: string[] }>,
+): Set<string> {
+  const keys = new Set<string>();
+  for (const goal of goals) {
+    if (!goal.completedDates) continue;
+    for (const dateStr of goal.completedDates) {
+      const parsed = parseValidDate(dateStr);
+      if (parsed) {
+        keys.add(toLocalDateKey(parsed));
+      }
+    }
+  }
+  return keys;
+}

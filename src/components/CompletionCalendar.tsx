@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
@@ -296,7 +296,9 @@ export function CompletionCalendar({
               </Text>
               <Text style={styles.detailStatus}>
                 {selectedDayInfo.isCompleted
-                  ? `Completed • ${selectedDayInfo.times[0]}`
+                  ? selectedDayInfo.times.length > 1
+                    ? `Completed ${selectedDayInfo.times.length}x • ${selectedDayInfo.times.join(', ')}`
+                    : `Completed • ${selectedDayInfo.times[0]}`
                   : 'Not completed on this date'}
               </Text>
             </View>

@@ -12,7 +12,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppTheme } from './Theme';
 import { useTheme } from '../context/ThemeContext';
@@ -26,7 +26,7 @@ import {
   getNotificationPermissionStatusAsync,
 } from '../utils/reminderNotifications';
 
-const APP_ICON = require('../../assets/images/icon.png');
+const APP_ICON = require('../../assets/images/brand-icon.png');
 
 interface WelcomeOnboardingProps {
   mode?: 'onboarding' | 'guide';

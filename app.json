@@ -49,7 +49,9 @@
           "defaultChannel": "goal-reminders",
           "enableRemoteNotifications": false
         }
-      ]
+      ],
+      "expo-sharing",
+      "./plugins/withAndroidSizeOptimization"
     ],
     "experiments": {
       "typedRoutes": true,

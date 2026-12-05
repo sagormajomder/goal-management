@@ -8,19 +8,35 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { CategoryBuilderModal } from '../../components/CategoryBuilderModal';
 import { CategoryIcon } from '../../components/CategoryIcon';
+import {
+  ImportBackupModal,
+  PendingBackupPreview,
+} from '../../components/ImportBackupModal';
 import { AppTheme } from '../../components/Theme';
-import { Category, useGoals } from '../../context/GoalContext';
+import {
+  Category,
+  ImportDataMode,
+  useGoals,
+} from '../../context/GoalContext';
 import { useNotification } from '../../context/NotificationContext';
 import { ThemePreference, useTheme } from '../../context/ThemeContext';
 import {
   ensureVisibleOnSurface,
   getContrastTextColor,
 } from '../../utils/categoryAppearance';
+import {
+  createBackupPayload,
+  exportBackupToDeviceAsync,
+  getBackupFilename,
+  GoalBackupPayload,
+  pickBackupFileAsync,
+  shareBackupToAppsAsync,
+} from '../../utils/dataBackup';
 import {
   ensureNotificationPermissionsAsync,
   getNotificationPermissionStatusAsync,
@@ -39,17 +55,25 @@ const THEME_OPTIONS: {
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const { categories, goals, deleteCategory } = useGoals();
+  const { categories, goals, longestStreak, deleteCategory, importBackupData } =
+    useGoals();
   const { showNotification, showToast } = useNotification();
   const { theme, themePreference, setThemePreference, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
 
-  const appVersion = Constants.expoConfig?.version ?? '2.0.0';
+  const appVersion = Constants.expoConfig?.version ?? '2.1.0';
   const [modalVisible, setModalVisible] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [notificationPermission, setNotificationPermission] =
     useState<PermissionCheckResult | null>(null);
   const [requestingPermission, setRequestingPermission] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [importModalVisible, setImportModalVisible] = useState(false);
+  const [importModalMode, setImportModalMode] = useState<'paste' | 'preview'>('preview');
+  const [pendingBackup, setPendingBackup] = useState<PendingBackupPreview | null>(
+    null,
+  );
+  const [importingData, setImportingData] = useState(false);
 
   const refreshPermissions = useCallback(async () => {
     const status = await getNotificationPermissionStatusAsync();
@@ -175,6 +199,183 @@ export default function SettingsScreen() {
         },
       ],
     });
+  };
+
+  const buildCurrentBackup = () => {
+    const jsonContent = createBackupPayload({
+      goals,
+      categories,
+      longestStreak,
+      appVersion,
+      themePreference,
+    });
+    const filename = getBackupFilename();
+    return { jsonContent, filename };
+  };
+
+  const handleSaveToDevice = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const { jsonContent, filename } = buildCurrentBackup();
+      const result = await exportBackupToDeviceAsync(jsonContent, filename);
+      if (result.status === 'saved') {
+        showToast({
+          title: 'Backup Saved',
+          message: `Saved ${result.filename} to ${result.locationLabel}.`,
+          variant: 'success',
+          icon: 'checkmark-circle-outline',
+        });
+      }
+    } catch (error) {
+      showNotification({
+        title: 'Export Failed',
+        message:
+          error instanceof Error
+            ? error.message
+            : 'Could not save the backup file to your device.',
+        variant: 'danger',
+        icon: 'alert-circle-outline',
+      });
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleShareBackup = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const { jsonContent, filename } = buildCurrentBackup();
+      const result = await shareBackupToAppsAsync(jsonContent, filename);
+      if (result.status === 'downloaded') {
+        showToast({
+          title: 'Backup Downloaded',
+          message: `Downloaded ${result.filename}.`,
+          variant: 'success',
+          icon: 'download-outline',
+        });
+      } else if (result.status === 'unavailable') {
+        showNotification({
+          title: 'Sharing Unavailable',
+          message:
+            'System sharing is not available on this device. Use "Save to Device" instead.',
+          variant: 'warning',
+          icon: 'share-social-outline',
+        });
+      }
+    } catch (error) {
+      showNotification({
+        title: 'Share Failed',
+        message:
+          error instanceof Error
+            ? error.message
+            : 'Could not share the backup file.',
+        variant: 'danger',
+        icon: 'alert-circle-outline',
+      });
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handlePickImportFile = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const result = await pickBackupFileAsync();
+      if (result.status === 'cancelled') return;
+      if (result.status === 'error') {
+        showNotification({
+          title: 'Invalid Backup File',
+          message: result.error,
+          variant: 'warning',
+          icon: 'alert-circle-outline',
+        });
+        return;
+      }
+
+      setPendingBackup({
+        sourceLabel: result.filename,
+        payload: result.payload,
+        summary: result.summary,
+      });
+      setImportModalMode('preview');
+      setImportModalVisible(true);
+    } catch (error) {
+      showNotification({
+        title: 'Import Failed',
+        message:
+          error instanceof Error
+            ? error.message
+            : 'Could not read the selected backup file.',
+        variant: 'danger',
+        icon: 'alert-circle-outline',
+      });
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleOpenPasteImport = () => {
+    setPendingBackup(null);
+    setImportModalMode('paste');
+    setImportModalVisible(true);
+  };
+
+  const handleConfirmImport = async (
+    payload: GoalBackupPayload,
+    mode: ImportDataMode,
+  ) => {
+    if (importingData) return;
+    setImportingData(true);
+    try {
+      const result = await importBackupData(payload, mode);
+      if (mode === 'replace' && payload.data.themePreference) {
+        await setThemePreference(payload.data.themePreference);
+      }
+
+      setImportModalVisible(false);
+      setPendingBackup(null);
+
+      const summaryParts: string[] = [];
+      if (mode === 'replace') {
+        summaryParts.push(
+          `Restored ${result.totalGoals} ${result.totalGoals === 1 ? 'goal' : 'goals'}`,
+        );
+      } else {
+        summaryParts.push(
+          `Added ${result.goalsAdded} ${result.goalsAdded === 1 ? 'goal' : 'goals'}`,
+        );
+        if (result.goalsSkipped > 0) {
+          summaryParts.push(`${result.goalsSkipped} duplicates skipped`);
+        }
+      }
+      if (result.categoriesAdded > 0) {
+        summaryParts.push(
+          `${result.categoriesAdded} ${result.categoriesAdded === 1 ? 'category' : 'categories'}`,
+        );
+      }
+
+      showToast({
+        title: mode === 'replace' ? 'Backup Restored' : 'Data Imported',
+        message: summaryParts.join(' • '),
+        variant: 'success',
+        icon: 'checkmark-circle-outline',
+      });
+    } catch (error) {
+      showNotification({
+        title: 'Import Failed',
+        message:
+          error instanceof Error
+            ? error.message
+            : 'An error occurred while importing your backup.',
+        variant: 'danger',
+        icon: 'alert-circle-outline',
+      });
+    } finally {
+      setImportingData(false);
+    }
   };
 
   const renderCategoryRow = (cat: Category, isLast: boolean) => {
@@ -419,6 +620,87 @@ export default function SettingsScreen() {
           )}
         </View>
 
+        {/* Data Backup & Restore Section */}
+        <View style={[styles.sectionHeader, styles.categoriesSectionHeader]}>
+          <View style={styles.sectionTitleWrap}>
+            <Text style={styles.sectionTitle}>Data Backup & Restore</Text>
+            <Text style={styles.sectionSubtitle}>
+              Export a JSON backup to your device or share it, and import anytime
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.card}>
+          {[
+            {
+              key: 'save',
+              title: 'Save Backup to Device',
+              subtitle: 'Save a .json file to your phone storage or Downloads',
+              icon: 'download-outline' as const,
+              iconColor: theme.colors.primaryGlow,
+              wrapStyle: styles.exportIconWrap,
+              onPress: handleSaveToDevice,
+            },
+            {
+              key: 'share',
+              title: 'Share Backup',
+              subtitle: 'Send via WhatsApp, Telegram, Gmail, Drive & other apps',
+              icon: 'share-social-outline' as const,
+              iconColor: theme.colors.secondaryGlow,
+              wrapStyle: styles.shareIconWrap,
+              onPress: handleShareBackup,
+            },
+            {
+              key: 'import',
+              title: 'Import from Backup File',
+              subtitle: 'Choose a .json backup file to merge or restore',
+              icon: 'folder-open-outline' as const,
+              iconColor: theme.colors.successGlow,
+              wrapStyle: styles.importIconWrap,
+              onPress: handlePickImportFile,
+            },
+            {
+              key: 'paste',
+              title: 'Paste Backup JSON',
+              subtitle: 'Restore directly from copied backup JSON text',
+              icon: 'clipboard-outline' as const,
+              iconColor: theme.colors.warning,
+              wrapStyle: styles.pasteIconWrap,
+              onPress: handleOpenPasteImport,
+            },
+          ].map((item, idx, list) => (
+            <Pressable
+              key={item.key}
+              onPress={item.onPress}
+              disabled={backupBusy}
+              style={({ pressed }) => [
+                styles.actionRow,
+                idx === list.length - 1 && styles.categoryRowLast,
+                pressed && { opacity: 0.75 },
+              ]}
+            >
+              <View style={styles.categoryLeft}>
+                <View style={[styles.actionIconWrap, item.wrapStyle]}>
+                  <Ionicons
+                    name={item.icon}
+                    size={18}
+                    color={item.iconColor}
+                  />
+                </View>
+                <View style={styles.categoryMeta}>
+                  <Text style={styles.categoryLabel}>{item.title}</Text>
+                  <Text style={styles.categoryCount}>{item.subtitle}</Text>
+                </View>
+              </View>
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color={theme.colors.textMuted}
+              />
+            </Pressable>
+          ))}
+        </View>
+
         {/* App Guide / Welcome Tour Section */}
         <Text style={styles.groupLabel}>Guide & Overview</Text>
         <Pressable
@@ -483,6 +765,20 @@ export default function SettingsScreen() {
           setEditingCategory(null);
         }}
         initialCategory={editingCategory}
+      />
+
+      <ImportBackupModal
+        visible={importModalVisible}
+        mode={importModalMode}
+        initialPreview={pendingBackup}
+        importing={importingData}
+        onClose={() => {
+          if (!importingData) {
+            setImportModalVisible(false);
+            setPendingBackup(null);
+          }
+        }}
+        onConfirmImport={handleConfirmImport}
       />
     </View>
   );
@@ -785,5 +1081,37 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     fontSize: theme.fonts.size.xs,
     fontWeight: theme.fonts.weight.bold,
     color: theme.colors.primaryGlow,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  actionIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: theme.radius.round,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  exportIconWrap: {
+    backgroundColor: `${theme.colors.primary}18`,
+    borderColor: theme.colors.borderGlow,
+  },
+  shareIconWrap: {
+    backgroundColor: `${theme.colors.secondary}18`,
+    borderColor: `${theme.colors.secondary}40`,
+  },
+  importIconWrap: {
+    backgroundColor: `${theme.colors.successGlow}18`,
+    borderColor: `${theme.colors.successGlow}45`,
+  },
+  pasteIconWrap: {
+    backgroundColor: `${theme.colors.warning}18`,
+    borderColor: `${theme.colors.warning}45`,
   },
 });
