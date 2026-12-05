@@ -459,7 +459,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
                     reminderExpired
                       ? theme.colors.warning
                       : reminder.enabled
-                        ? theme.colors.secondaryGlow
+                        ? theme.colors.primaryGlow
                         : theme.colors.textSecondary
                   }
                 />
@@ -489,7 +489,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
               <Text
                 style={[
                   styles.reminderActionText,
-                  reminder.enabled && { color: theme.colors.secondaryGlow },
+                  reminder.enabled && { color: theme.colors.primaryGlow },
                   reminderExpired && { color: theme.colors.warning },
                 ]}
               >
@@ -517,7 +517,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
               <Ionicons
                 name="add"
                 size={14}
-                color={theme.colors.secondaryGlow}
+                color={theme.colors.primaryGlow}
               />
               <Text style={styles.addCategoryLinkText}>New</Text>
             </Pressable>
@@ -616,9 +616,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
               color={
                 isEdit && !isDirty
                   ? theme.colors.textMuted
-                  : isDark
-                    ? '#000'
-                    : '#fff'
+                  : theme.colors.onPrimary
               }
             />
           </Pressable>
@@ -801,8 +799,8 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     justifyContent: 'center',
   },
   switchBaseActive: {
-    backgroundColor: theme.colors.secondary,
-    borderColor: theme.colors.secondaryGlow,
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primaryGlow,
   },
   switchThumb: {
     width: 20,
@@ -811,7 +809,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     backgroundColor: theme.colors.textSecondary,
   },
   switchThumbActive: {
-    backgroundColor: isDark ? '#000' : '#fff',
+    backgroundColor: theme.colors.onPrimary,
     transform: [{ translateX: 22 }],
   },
   reminderRow: {
@@ -827,7 +825,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   },
   reminderRowActive: {
     borderColor: theme.colors.borderGlow,
-    backgroundColor: `${theme.colors.secondary}10`,
+    backgroundColor: `${theme.colors.primary}10`,
   },
   reminderRowWarning: {
     borderColor: theme.colors.warning,
@@ -852,7 +850,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     justifyContent: 'center',
   },
   reminderIconBadgeActive: {
-    backgroundColor: `${theme.colors.secondary}22`,
+    backgroundColor: `${theme.colors.primary}20`,
   },
   reminderIconBadgeWarning: {
     backgroundColor: `${theme.colors.warning}22`,
@@ -871,7 +869,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     marginTop: 2,
   },
   reminderSubtitleActive: {
-    color: theme.colors.secondaryGlow,
+    color: theme.colors.primaryGlow,
   },
   reminderSubtitleWarning: {
     color: theme.colors.warning,
@@ -899,7 +897,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   },
   addCategoryLinkText: {
     fontSize: theme.fonts.size.xs,
-    color: theme.colors.secondaryGlow,
+    color: theme.colors.primaryGlow,
     fontWeight: theme.fonts.weight.bold,
   },
   categoryGrid: {
@@ -940,7 +938,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     flex: 1,
   },
   submitButton: {
-    backgroundColor: theme.colors.secondary,
+    backgroundColor: theme.colors.primary,
     borderRadius: theme.radius.md,
     paddingVertical: 14,
     flexDirection: 'row',
@@ -948,7 +946,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     marginTop: 24,
-    ...theme.shadows.glowCyan,
+    ...theme.shadows.glowIndigo,
   },
   submitButtonDisabled: {
     backgroundColor: theme.colors.surfaceSubtle,
@@ -958,7 +956,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     elevation: 0,
   },
   submitButtonText: {
-    color: isDark ? '#000' : '#fff',
+    color: theme.colors.onPrimary,
     fontSize: theme.fonts.size.md,
     fontWeight: theme.fonts.weight.bold,
   },

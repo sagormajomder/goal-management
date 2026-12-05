@@ -81,7 +81,7 @@ export default function DashboardScreen() {
           onPress={() => router.push('/all' as any)}
           style={({ pressed }) => [styles.avatarButton, pressed && { opacity: 0.8 }]}
         >
-          <Ionicons name="person-circle-outline" size={36} color={theme.colors.secondaryGlow} />
+          <Ionicons name="person-circle-outline" size={36} color={theme.colors.primaryGlow} />
         </Pressable>
       </View>
 
@@ -130,7 +130,7 @@ export default function DashboardScreen() {
                   ]}
                 >
                   {isCompleted ? (
-                    <Ionicons name="checkmark-sharp" size={12} color="#ffffff" />
+                    <Ionicons name="checkmark-sharp" size={12} color={theme.colors.onPrimary} />
                   ) : isToday ? (
                     <View style={styles.todayPulse} />
                   ) : null}
@@ -159,7 +159,7 @@ export default function DashboardScreen() {
               size={120}
               strokeWidth={12}
               progress={completionRate}
-              primaryColor={theme.colors.secondaryGlow}
+              primaryColor={theme.colors.primaryGlow}
               backgroundColor={theme.colors.border}
             >
               <Text style={styles.chartPercentage}>{percentage}%</Text>
@@ -170,7 +170,7 @@ export default function DashboardScreen() {
           {/* Detailed Statistics Grid */}
           <View style={styles.statsGrid}>
             <View style={styles.statBox}>
-              <View style={[styles.statDot, { backgroundColor: theme.colors.secondary }]} />
+              <View style={[styles.statDot, { backgroundColor: theme.colors.primaryGlow }]} />
               <View>
                 <Text style={styles.statVal}>{totalGoals}</Text>
                 <Text style={styles.statName}>Total Goals</Text>
@@ -178,7 +178,7 @@ export default function DashboardScreen() {
             </View>
 
             <View style={styles.statBox}>
-              <View style={[styles.statDot, { backgroundColor: theme.colors.success }]} />
+              <View style={[styles.statDot, { backgroundColor: theme.colors.successGlow }]} />
               <View>
                 <Text style={styles.statVal}>{completedGoals}</Text>
                 <Text style={styles.statName}>Completed</Text>
@@ -343,11 +343,11 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: theme.radius.round,
-    backgroundColor: 'rgba(255, 107, 0, 0.1)',
+    backgroundColor: `${theme.colors.streak}18`,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 107, 0, 0.2)',
+    borderColor: `${theme.colors.streak}38`,
   },
   streakCardTitle: {
     fontSize: theme.fonts.size.md,
@@ -399,7 +399,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     fontWeight: theme.fonts.weight.medium,
   },
   dayLabelToday: {
-    color: theme.colors.secondaryGlow,
+    color: theme.colors.primaryGlow,
     fontWeight: theme.fonts.weight.bold,
   },
   dayIndicator: {
@@ -418,13 +418,13 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     ...theme.shadows.glowFlame,
   },
   dayIndicatorToday: {
-    borderColor: theme.colors.secondaryGlow,
+    borderColor: theme.colors.primaryGlow,
   },
   todayPulse: {
     width: 8,
     height: 8,
     borderRadius: theme.radius.round,
-    backgroundColor: theme.colors.secondaryGlow,
+    backgroundColor: theme.colors.primaryGlow,
   },
   streakFooter: {
     flexDirection: 'row',
@@ -513,7 +513,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   },
   viewAllLink: {
     fontSize: theme.fonts.size.sm,
-    color: theme.colors.secondaryGlow,
+    color: theme.colors.primaryGlow,
     fontWeight: theme.fonts.weight.semibold,
   },
   focusItem: {
@@ -550,10 +550,12 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   },
   recurringLabelMini: {
     fontSize: 10,
-    color: theme.colors.secondaryGlow,
+    color: theme.colors.textSecondary,
     fontWeight: theme.fonts.weight.semibold,
-    backgroundColor: `${theme.colors.secondary}15`,
-    paddingHorizontal: 5,
+    backgroundColor: theme.colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: theme.radius.sm,
   },
@@ -607,16 +609,15 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     paddingHorizontal: 16,
   },
   focusActionButton: {
-    backgroundColor: `${theme.colors.secondary}15`,
-    borderColor: theme.colors.secondary,
-    borderWidth: 1,
-    paddingHorizontal: 16,
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: theme.radius.md,
+    ...theme.shadows.glowIndigo,
   },
   focusActionButtonText: {
     fontSize: theme.fonts.size.sm,
     fontWeight: theme.fonts.weight.bold,
-    color: theme.colors.secondaryGlow,
+    color: theme.colors.onPrimary,
   },
 });

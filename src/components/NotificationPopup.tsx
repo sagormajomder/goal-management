@@ -57,8 +57,8 @@ const getVariantConfig = (
     badgeLabel: 'Success',
   },
   info: {
-    color: theme.colors.secondaryGlow,
-    glowColor: theme.colors.secondary,
+    color: theme.colors.primaryGlow,
+    glowColor: theme.colors.primary,
     icon: 'sparkles',
     badgeLabel: 'Notice',
   },
@@ -268,7 +268,7 @@ export const NotificationPopup: React.FC<NotificationPopupProps> = ({
               const isCancel = btnStyle === 'cancel';
 
               const primaryBg =
-                variant === 'info' ? theme.colors.secondary : config.glowColor;
+                variant === 'info' ? theme.colors.primary : config.glowColor;
               const primaryText = getContrastTextColor(primaryBg);
 
               return (
@@ -539,7 +539,7 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
   },
   destructiveButton: {
     backgroundColor: theme.colors.danger,
-    borderColor: '#fb7185',
+    borderColor: theme.colors.dangerGlow,
   },
   actionButtonText: {
     fontSize: theme.fonts.size.sm,

@@ -1,5 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AppState,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -7,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { CategoryBuilderModal } from '../../components/CategoryBuilderModal';
 import { CategoryIcon } from '../../components/CategoryIcon';
 import { AppTheme } from '../../components/Theme';
@@ -18,6 +20,11 @@ import {
   ensureVisibleOnSurface,
   getContrastTextColor,
 } from '../../utils/categoryAppearance';
+import {
+  ensureNotificationPermissionsAsync,
+  getNotificationPermissionStatusAsync,
+  PermissionCheckResult,
+} from '../../utils/reminderNotifications';
 
 const THEME_OPTIONS: {
   value: ThemePreference;
@@ -38,6 +45,77 @@ export default function SettingsScreen() {
 
   const [modalVisible, setModalVisible] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [notificationPermission, setNotificationPermission] =
+    useState<PermissionCheckResult | null>(null);
+  const [requestingPermission, setRequestingPermission] = useState(false);
+
+  const refreshPermissions = useCallback(async () => {
+    const status = await getNotificationPermissionStatusAsync();
+    setNotificationPermission(status);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshPermissions();
+    }, [refreshPermissions]),
+  );
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        refreshPermissions();
+      }
+    });
+    return () => subscription.remove();
+  }, [refreshPermissions]);
+
+  const handleEnableNotifications = async () => {
+    if (requestingPermission) return;
+
+    if (notificationPermission && !notificationPermission.canAskAgain) {
+      try {
+        await Linking.openSettings();
+      } catch {
+        showNotification({
+          title: 'Cannot Open Settings',
+          message:
+            'Please open your device settings manually and enable notifications for Goal Management.',
+          variant: 'warning',
+          icon: 'settings-outline',
+        });
+      }
+      return;
+    }
+
+    setRequestingPermission(true);
+    try {
+      const result = await ensureNotificationPermissionsAsync();
+      setNotificationPermission(result);
+      if (result.granted) {
+        showToast({
+          title: 'Notifications Enabled',
+          message: 'You will now receive scheduled goal reminders.',
+          variant: 'success',
+          icon: 'notifications-outline',
+        });
+      } else if (!result.canAskAgain) {
+        showNotification({
+          title: 'Permission Required',
+          message:
+            'Notification permission is disabled in system settings. Tap "Open Settings" to enable it.',
+          variant: 'warning',
+          icon: 'notifications-off-outline',
+        });
+      }
+    } finally {
+      setRequestingPermission(false);
+    }
+  };
+
+  const showMissingNotificationPermission =
+    notificationPermission !== null &&
+    !notificationPermission.granted &&
+    !notificationPermission.unsupportedWeb;
 
   const customCategories = useMemo(
     () => categories.filter((c) => c.isCustom),
@@ -178,6 +256,55 @@ export default function SettingsScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {/* Missing Permissions Section */}
+        {showMissingNotificationPermission && (
+          <View style={styles.permissionsSection}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionTitleWrap}>
+                <Text style={styles.sectionTitle}>Permissions Needed</Text>
+                <Text style={styles.sectionSubtitle}>
+                  Enable these permissions for full app functionality
+                </Text>
+              </View>
+            </View>
+
+            <View style={[styles.card, styles.permissionCard]}>
+              <View style={styles.permissionRow}>
+                <View style={styles.categoryLeft}>
+                  <View style={styles.permissionIconWrap}>
+                    <Ionicons
+                      name="notifications-off-outline"
+                      size={18}
+                      color={theme.colors.warning}
+                    />
+                  </View>
+                  <View style={styles.categoryMeta}>
+                    <Text style={styles.categoryLabel}>Notifications</Text>
+                    <Text style={styles.categoryCount}>
+                      Required for scheduled goal and habit reminders
+                    </Text>
+                  </View>
+                </View>
+
+                <Pressable
+                  onPress={handleEnableNotifications}
+                  disabled={requestingPermission}
+                  style={({ pressed }) => [
+                    styles.permissionActionBtn,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <Text style={styles.permissionActionText}>
+                    {notificationPermission?.canAskAgain
+                      ? 'Allow'
+                      : 'Open Settings'}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        )}
+
         {/* Appearance / Theme Section */}
         <View style={styles.sectionHeader}>
           <View style={styles.sectionTitleWrap}>
@@ -207,9 +334,7 @@ export default function SettingsScreen() {
                     size={18}
                     color={
                       isSelected
-                        ? isDark
-                          ? '#000'
-                          : '#fff'
+                        ? theme.colors.onPrimary
                         : theme.colors.textSecondary
                     }
                   />
@@ -242,7 +367,7 @@ export default function SettingsScreen() {
               pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
             ]}
           >
-            <Ionicons name="add" size={16} color={isDark ? '#000' : '#fff'} />
+            <Ionicons name="add" size={16} color={theme.colors.onPrimary} />
             <Text style={styles.addButtonText}>New</Text>
           </Pressable>
         </View>
@@ -254,7 +379,7 @@ export default function SettingsScreen() {
                 <Ionicons
                   name="pricetags-outline"
                   size={24}
-                  color={theme.colors.secondaryGlow}
+                  color={theme.colors.primaryGlow}
                 />
               </View>
               <Text style={styles.emptyTitle}>No Custom Categories Yet</Text>
@@ -272,7 +397,7 @@ export default function SettingsScreen() {
                 <Ionicons
                   name="add-circle-outline"
                   size={16}
-                  color={theme.colors.secondaryGlow}
+                  color={theme.colors.primaryGlow}
                 />
                 <Text style={styles.emptyButtonText}>Create Category</Text>
               </Pressable>
@@ -390,8 +515,8 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     backgroundColor: theme.colors.surfaceSubtle,
   },
   themeOptionActive: {
-    backgroundColor: theme.colors.secondary,
-    borderColor: theme.colors.secondary,
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
   },
   themeOptionText: {
     fontSize: theme.fonts.size.sm,
@@ -399,23 +524,23 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     color: theme.colors.textSecondary,
   },
   themeOptionTextActive: {
-    color: isDark ? '#000' : '#fff',
+    color: theme.colors.onPrimary,
     fontWeight: theme.fonts.weight.bold,
   },
   addButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: theme.colors.secondary,
+    backgroundColor: theme.colors.primary,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: theme.radius.md,
-    ...theme.shadows.glowCyan,
+    ...theme.shadows.glowIndigo,
   },
   addButtonText: {
     fontSize: theme.fonts.size.xs,
     fontWeight: theme.fonts.weight.bold,
-    color: isDark ? '#000' : '#fff',
+    color: theme.colors.onPrimary,
   },
   card: {
     backgroundColor: theme.colors.card,
@@ -504,7 +629,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: theme.radius.round,
-    backgroundColor: `${theme.colors.secondary}15`,
+    backgroundColor: `${theme.colors.primary}15`,
     borderWidth: 1,
     borderColor: theme.colors.borderGlow,
     alignItems: 'center',
@@ -532,13 +657,13 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     paddingVertical: 8,
     borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.secondaryGlow,
-    backgroundColor: `${theme.colors.secondary}12`,
+    borderColor: theme.colors.primaryGlow,
+    backgroundColor: `${theme.colors.primary}12`,
   },
   emptyButtonText: {
     fontSize: theme.fonts.size.xs,
     fontWeight: theme.fonts.weight.bold,
-    color: theme.colors.secondaryGlow,
+    color: theme.colors.primaryGlow,
   },
   groupLabel: {
     fontSize: theme.fonts.size.sm,
@@ -562,5 +687,39 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     borderColor: `${theme.colors.secondary}40`,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  permissionsSection: {
+    marginBottom: 24,
+  },
+  permissionCard: {
+    borderColor: `${theme.colors.warning}50`,
+  },
+  permissionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+    gap: 10,
+  },
+  permissionIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: theme.radius.round,
+    backgroundColor: `${theme.colors.warning}18`,
+    borderWidth: 1,
+    borderColor: `${theme.colors.warning}45`,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  permissionActionBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.warning,
+  },
+  permissionActionText: {
+    fontSize: theme.fonts.size.xs,
+    fontWeight: theme.fonts.weight.bold,
+    color: '#ffffff',
   },
 });

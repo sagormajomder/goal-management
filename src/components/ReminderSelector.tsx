@@ -266,7 +266,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
               size={18}
               color={
                 value.enabled
-                  ? theme.colors.secondaryGlow
+                  ? theme.colors.primaryGlow
                   : theme.colors.textSecondary
               }
             />
@@ -416,7 +416,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
                   <Ionicons
                     name="calendar-outline"
                     size={16}
-                    color={theme.colors.secondaryGlow}
+                    color={theme.colors.primaryGlow}
                   />
                   <Text style={styles.dateDisplayText} numberOfLines={1}>
                     {(() => {
@@ -828,7 +828,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
               <Ionicons
                 name="alarm-outline"
                 size={15}
-                color={theme.colors.secondaryGlow}
+                color={theme.colors.primaryGlow}
               />
               <Text style={styles.previewText}>
                 Next alert:{' '}
@@ -1007,8 +1007,8 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     padding: 14,
   },
   toggleCardActive: {
-    borderColor: `${theme.colors.secondary}66`,
-    backgroundColor: 'rgba(6, 182, 212, 0.06)',
+    borderColor: `${theme.colors.primaryGlow}66`,
+    backgroundColor: `${theme.colors.primary}10`,
   },
   toggleCardError: {
     borderColor: theme.colors.danger,
@@ -1032,8 +1032,8 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     justifyContent: 'center',
   },
   bellBadgeActive: {
-    backgroundColor: `${theme.colors.secondary}20`,
-    borderColor: theme.colors.secondary,
+    backgroundColor: `${theme.colors.primary}20`,
+    borderColor: theme.colors.primaryGlow,
   },
   toggleTextCol: {
     flex: 1,
@@ -1050,7 +1050,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     marginTop: 2,
   },
   toggleSubtitleActive: {
-    color: theme.colors.secondaryGlow,
+    color: theme.colors.primaryGlow,
     fontWeight: theme.fonts.weight.medium,
   },
   switchBase: {
@@ -1064,8 +1064,8 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     justifyContent: 'center',
   },
   switchBaseActive: {
-    backgroundColor: theme.colors.secondary,
-    borderColor: theme.colors.secondaryGlow,
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primaryGlow,
   },
   switchThumb: {
     width: 20,
@@ -1074,7 +1074,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     backgroundColor: theme.colors.textSecondary,
   },
   switchThumbActive: {
-    backgroundColor: isDark ? '#000' : '#fff',
+    backgroundColor: theme.colors.onPrimary,
     transform: [{ translateX: 22 }],
   },
   configCard: {
@@ -1116,8 +1116,8 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
   },
   frequencyPillActive: {
-    backgroundColor: theme.colors.secondary,
-    borderColor: theme.colors.secondaryGlow,
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primaryGlow,
   },
   frequencyLabel: {
     fontSize: 12,
@@ -1125,7 +1125,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     color: theme.colors.textSecondary,
   },
   frequencyLabelActive: {
-    color: isDark ? '#000' : '#fff',
+    color: theme.colors.onPrimary,
     fontWeight: theme.fonts.weight.bold,
   },
   subSection: {
@@ -1144,8 +1144,8 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     backgroundColor: theme.colors.card,
   },
   quickChipActive: {
-    borderColor: theme.colors.secondary,
-    backgroundColor: `${theme.colors.secondary}22`,
+    borderColor: theme.colors.primaryGlow,
+    backgroundColor: `${theme.colors.primary}20`,
   },
   quickChipText: {
     fontSize: 11,
@@ -1153,7 +1153,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     fontWeight: theme.fonts.weight.semibold,
   },
   quickChipTextActive: {
-    color: theme.colors.secondaryGlow,
+    color: theme.colors.primaryGlow,
   },
   dateRow: {
     flexDirection: 'row',
@@ -1210,8 +1210,8 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     justifyContent: 'center',
   },
   weekdayCircleActive: {
-    borderColor: theme.colors.secondaryGlow,
-    backgroundColor: `${theme.colors.secondary}26`,
+    borderColor: theme.colors.primaryGlow,
+    backgroundColor: `${theme.colors.primary}24`,
   },
   weekdayLabel: {
     fontSize: 11,
@@ -1219,7 +1219,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     color: theme.colors.textSecondary,
   },
   weekdayLabelActive: {
-    color: theme.colors.secondaryGlow,
+    color: theme.colors.primaryGlow,
   },
   monthlyQuickRow: {
     flexDirection: 'row',
@@ -1242,8 +1242,8 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     justifyContent: 'center',
   },
   monthDayPillActive: {
-    borderColor: theme.colors.secondaryGlow,
-    backgroundColor: theme.colors.secondary,
+    borderColor: theme.colors.primaryGlow,
+    backgroundColor: theme.colors.primary,
   },
   monthDayText: {
     fontSize: 12,
@@ -1251,13 +1251,13 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     color: theme.colors.textSecondary,
   },
   monthDayTextActive: {
-    color: isDark ? '#000' : '#fff',
+    color: theme.colors.onPrimary,
     fontWeight: theme.fonts.weight.bold,
   },
   timeReadout: {
     fontSize: theme.fonts.size.sm,
     fontWeight: theme.fonts.weight.bold,
-    color: theme.colors.secondaryGlow,
+    color: theme.colors.primaryGlow,
     marginBottom: 8,
   },
   timePickerBox: {
@@ -1298,8 +1298,8 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     justifyContent: 'center',
   },
   timeValueBoxActive: {
-    borderColor: theme.colors.secondaryGlow,
-    backgroundColor: `${theme.colors.secondary}18`,
+    borderColor: theme.colors.primaryGlow,
+    backgroundColor: `${theme.colors.primary}18`,
   },
   timeValueText: {
     fontSize: theme.fonts.size.xl,
@@ -1367,8 +1367,8 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
   },
   hourGridCellActive: {
-    backgroundColor: theme.colors.secondary,
-    borderColor: theme.colors.secondaryGlow,
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primaryGlow,
   },
   hourGridText: {
     fontSize: 12,
@@ -1376,7 +1376,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     color: theme.colors.textSecondary,
   },
   hourGridTextActive: {
-    color: isDark ? '#000' : '#fff',
+    color: theme.colors.onPrimary,
     fontWeight: theme.fonts.weight.bold,
   },
   minuteSnapRow: {
@@ -1405,8 +1405,8 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
   },
   minuteSnapPillActive: {
-    borderColor: theme.colors.secondary,
-    backgroundColor: `${theme.colors.secondary}20`,
+    borderColor: theme.colors.primaryGlow,
+    backgroundColor: `${theme.colors.primary}20`,
   },
   minuteSnapText: {
     fontSize: 11,
@@ -1414,7 +1414,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     fontWeight: theme.fonts.weight.semibold,
   },
   minuteSnapTextActive: {
-    color: theme.colors.secondaryGlow,
+    color: theme.colors.primaryGlow,
   },
   noteInput: {
     backgroundColor: theme.colors.card,
@@ -1434,9 +1434,9 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 9,
     borderRadius: theme.radius.sm,
-    backgroundColor: `${theme.colors.secondary}14`,
+    backgroundColor: `${theme.colors.primary}14`,
     borderWidth: 1,
-    borderColor: `${theme.colors.secondary}40`,
+    borderColor: `${theme.colors.primaryGlow}40`,
   },
   previewText: {
     flex: 1,
@@ -1444,7 +1444,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     color: theme.colors.textSecondary,
   },
   previewTextBold: {
-    color: theme.colors.secondaryGlow,
+    color: theme.colors.primaryGlow,
     fontWeight: theme.fonts.weight.bold,
   },
   warningBanner: {
@@ -1562,10 +1562,10 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   },
   calendarCellToday: {
     borderWidth: 1,
-    borderColor: theme.colors.secondary,
+    borderColor: theme.colors.primaryGlow,
   },
   calendarCellSelected: {
-    backgroundColor: theme.colors.secondary,
+    backgroundColor: theme.colors.primary,
   },
   calendarCellDisabled: {
     opacity: 0.3,
@@ -1576,7 +1576,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     fontWeight: theme.fonts.weight.medium,
   },
   calendarCellTextSelected: {
-    color: isDark ? '#000' : '#fff',
+    color: theme.colors.onPrimary,
     fontWeight: theme.fonts.weight.bold,
   },
   calendarCellTextDisabled: {
@@ -1584,13 +1584,13 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   },
   calendarCloseBtn: {
     marginTop: 14,
-    backgroundColor: theme.colors.secondary,
+    backgroundColor: theme.colors.primary,
     borderRadius: theme.radius.md,
     paddingVertical: 10,
     alignItems: 'center',
   },
   calendarCloseText: {
-    color: isDark ? '#000' : '#fff',
+    color: theme.colors.onPrimary,
     fontWeight: theme.fonts.weight.bold,
     fontSize: theme.fonts.size.sm,
   },

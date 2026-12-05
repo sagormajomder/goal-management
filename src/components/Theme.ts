@@ -28,39 +28,42 @@ const Radius = {
 };
 
 export const DarkColors = {
-  background: '#090d16',      // Deep Space Dark
-  card: '#131b2e',            // Dark Slate Card
-  cardGloss: 'rgba(19, 27, 46, 0.75)', // Glassmorphic Card
-  surfaceSubtle: 'rgba(30, 41, 75, 0.4)', // Subtle nested surface
-  surfaceMuted: 'rgba(9, 13, 22, 0.5)',  // Muted input/action surface
-  overlay: 'rgba(0, 0, 0, 0.7)',          // Modal backdrop
-  border: '#1e294b',          // Deep Indigo Border
-  borderGlow: '#2e3c75',      // Active border glow
-  text: '#f8fafc',            // Slate 50 (Brilliant White)
-  textSecondary: '#94a3b8',   // Slate 400 (Muted Grey)
-  textMuted: '#64748b',       // Slate 500 (Subtle Grey)
+  background: '#0b1120',      // Calm Deep Slate
+  card: '#141d31',            // Elevated Slate Card
+  cardGloss: 'rgba(20, 29, 49, 0.85)', // Glassmorphic Card
+  surfaceSubtle: '#1b253d',   // Subtle nested surface
+  surfaceMuted: '#10182b',    // Muted input/action surface
+  overlay: 'rgba(0, 0, 0, 0.7)', // Modal backdrop
+  border: '#24324f',          // Soft Indigo-Slate Border
+  borderGlow: '#364970',      // Active border glow
+  text: '#f8fafc',            // Slate 50 (Crisp White)
+  textSecondary: '#9fb0c7',   // Muted Slate (High Readability)
+  textMuted: '#8294ad',       // Subtle Slate (WCAG AA on dark cards)
 
-  // Glowing Action Colors
-  primary: '#6366f1',         // Indigo 500 (Primary Brand)
-  primaryGlow: '#818cf8',     // Indigo 400
-  secondary: '#06b6d4',       // Cyan 500 (Vibrant Action)
-  secondaryGlow: '#22d3ee',   // Cyan 400
+  // Brand & Action Colors (Indigo primary + Teal-Cyan secondary)
+  primary: '#4f46e5',         // Indigo 600 (Solid CTA with crisp white text)
+  primaryGlow: '#818cf8',     // Indigo 400 (Links, icons & highlights on dark)
+  onPrimary: '#ffffff',       // Text/icons on primary background
+  secondary: '#0891b2',       // Cyan 600 (Calm Teal-Cyan Accent)
+  secondaryGlow: '#22d3ee',   // Cyan 400 (Charts & secondary highlights)
+  onSecondary: '#ffffff',     // Text/icons on secondary background
 
   // Status colors
-  success: '#10b981',         // Emerald 500
-  successGlow: '#34d399',     // Emerald 400
+  success: '#047857',         // Emerald 700 (Solid success CTA with white text)
+  successGlow: '#34d399',     // Emerald 400 (Success text/icons on dark)
   warning: '#f59e0b',         // Amber 500
-  danger: '#f43f5e',          // Rose 500
+  danger: '#e11d48',          // Rose 600 (Destructive CTA with white text)
+  dangerGlow: '#fb7185',      // Rose 400 (Danger text/icons on dark)
 
   // Gamification Colors
-  streak: '#ff6b00',          // Intense Flame Orange
-  streakGlow: '#ff9e00',      // Glowing Yellow-Orange
+  streak: '#ea580c',          // Warm Flame Orange
+  streakGlow: '#fb923c',      // Soft Flame Glow
 
   // Priority levels
   priority: {
-    low: '#10b981',           // Emerald
-    medium: '#f59e0b',        // Amber
-    high: '#f43f5e',          // Rose
+    low: '#34d399',           // Emerald 400
+    medium: '#fbbf24',        // Amber 400
+    high: '#fb7185',          // Rose 400
   },
 
   // Categories
@@ -73,29 +76,32 @@ export const DarkColors = {
 };
 
 export const LightColors: typeof DarkColors = {
-  background: '#f8fafc',      // Slate 50
+  background: '#f1f5f9',      // Slate 100 (Crisp separation for white cards)
   card: '#ffffff',            // Pure White Card
-  cardGloss: 'rgba(255, 255, 255, 0.9)',
-  surfaceSubtle: '#f1f5f9',   // Slate 100
-  surfaceMuted: '#f1f5f9',    // Slate 100
+  cardGloss: 'rgba(255, 255, 255, 0.92)',
+  surfaceSubtle: '#f8fafc',   // Slate 50
+  surfaceMuted: '#eef2f6',    // Soft Cool Surface
   overlay: 'rgba(15, 23, 42, 0.45)',
   border: '#e2e8f0',          // Slate 200
   borderGlow: '#cbd5e1',      // Slate 300
   text: '#0f172a',            // Slate 900
   textSecondary: '#475569',   // Slate 600
-  textMuted: '#94a3b8',       // Slate 400
+  textMuted: '#5c6c82',       // Slate 500/600 (WCAG AA on light surfaces)
 
-  // Action Colors
+  // Brand & Action Colors
   primary: '#4f46e5',         // Indigo 600
-  primaryGlow: '#6366f1',     // Indigo 500
-  secondary: '#0891b2',       // Cyan 600
-  secondaryGlow: '#0284c7',   // Sky 600 (high contrast on light)
+  primaryGlow: '#4338ca',     // Indigo 700 (High contrast on light)
+  onPrimary: '#ffffff',
+  secondary: '#0e7490',       // Cyan 700 (WCAG AA with white text)
+  secondaryGlow: '#0284c7',   // Sky 600 (High contrast on light)
+  onSecondary: '#ffffff',
 
   // Status colors
-  success: '#059669',         // Emerald 600
-  successGlow: '#10b981',     // Emerald 500
-  warning: '#d97706',         // Amber 600
+  success: '#047857',         // Emerald 700
+  successGlow: '#059669',     // Emerald 600 (High contrast on light)
+  warning: '#b45309',         // Amber 700
   danger: '#e11d48',          // Rose 600
+  dangerGlow: '#be123c',      // Rose 700
 
   // Gamification Colors
   streak: '#ea580c',          // Orange 600
@@ -104,7 +110,7 @@ export const LightColors: typeof DarkColors = {
   // Priority levels
   priority: {
     low: '#059669',           // Emerald 600
-    medium: '#d97706',        // Amber 600
+    medium: '#b45309',        // Amber 700
     high: '#e11d48',          // Rose 600
   },
 
@@ -113,7 +119,7 @@ export const LightColors: typeof DarkColors = {
     personal: '#9333ea',      // Purple 600
     work: '#2563eb',          // Blue 600
     health: '#059669',        // Emerald 600
-    finance: '#ca8a04',       // Yellow 600
+    finance: '#a16207',       // Yellow 700 (Legible on white)
   },
 };
 
@@ -121,30 +127,30 @@ const DarkShadows = {
   subtle: {
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
+    shadowOpacity: 0.22,
+    shadowRadius: 5,
     elevation: 3,
   },
   glowIndigo: {
-    shadowColor: '#6366f1',
+    shadowColor: '#4f46e5',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-    elevation: 8,
+    shadowOpacity: 0.32,
+    shadowRadius: 10,
+    elevation: 6,
   },
   glowFlame: {
-    shadowColor: '#ff6b00',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.5,
-    shadowRadius: 16,
-    elevation: 10,
+    shadowColor: '#ea580c',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    elevation: 6,
   },
   glowCyan: {
-    shadowColor: '#06b6d4',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-    elevation: 8,
+    shadowColor: '#0891b2',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.28,
+    shadowRadius: 10,
+    elevation: 6,
   },
 };
 

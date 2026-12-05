@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Image,
@@ -21,6 +21,10 @@ import {
   WELCOME_SLIDES,
   WelcomeSlide,
 } from '../data/welcomeSlides';
+import {
+  ensureNotificationPermissionsAsync,
+  getNotificationPermissionStatusAsync,
+} from '../utils/reminderNotifications';
 
 const APP_ICON = require('../../assets/images/icon.png');
 
@@ -41,6 +45,32 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
   const listRef = useRef<FlatList<WelcomeSlide>>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (mode !== 'onboarding' || Platform.OS === 'web') return;
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const status = await getNotificationPermissionStatusAsync();
+        if (
+          !cancelled &&
+          !status.granted &&
+          !status.unsupportedWeb &&
+          status.canAskAgain
+        ) {
+          await ensureNotificationPermissionsAsync();
+        }
+      } catch {
+        // Ignore permission prompt errors during onboarding
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [mode]);
 
   const pageWidth = Math.max(windowWidth, 320);
   const heroSize = Math.min(

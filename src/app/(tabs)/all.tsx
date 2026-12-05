@@ -119,13 +119,13 @@ export default function AllGoalsScreen() {
           style={({ pressed }) => [
             styles.toggleCircle,
             item.completed && {
-              borderColor: theme.colors.success,
-              backgroundColor: `${theme.colors.success}15`,
+              borderColor: theme.colors.successGlow,
+              backgroundColor: `${theme.colors.successGlow}18`,
             },
             pressed && { opacity: 0.7 },
           ]}>
           {item.completed && (
-            <Ionicons name='checkmark' size={16} color={theme.colors.success} />
+            <Ionicons name='checkmark' size={16} color={theme.colors.successGlow} />
           )}
         </Pressable>
 
@@ -228,14 +228,14 @@ export default function AllGoalsScreen() {
                     style={[
                       styles.recurringBadge,
                       {
-                        backgroundColor: `${theme.colors.secondaryGlow}15`,
-                        borderColor: theme.colors.secondaryGlow,
+                        backgroundColor: theme.colors.surfaceSubtle,
+                        borderColor: theme.colors.borderGlow,
                       },
                     ]}>
                     <Text
                       style={[
                         styles.recurringBadgeText,
-                        { color: theme.colors.secondaryGlow },
+                        { color: theme.colors.textSecondary },
                       ]}>
                       Recurring 🔄
                     </Text>
@@ -367,7 +367,7 @@ export default function AllGoalsScreen() {
               sortBy === 'newest' ? 'calendar-outline' : 'trending-up-outline'
             }
             size={14}
-            color={theme.colors.secondaryGlow}
+            color={theme.colors.primaryGlow}
           />
           <Text style={styles.sortButtonText}>
             {sortBy === 'newest' ? 'Newest' : 'Priority'}
@@ -404,7 +404,7 @@ export default function AllGoalsScreen() {
                 onPress={() => router.push('/add' as any)}
                 style={styles.emptyAddButton}>
                 <Text style={styles.emptyAddButtonText}>Create Goal</Text>
-                <Ionicons name='add' size={16} color={isDark ? '#000' : '#fff'} />
+                <Ionicons name='add' size={16} color={theme.colors.onPrimary} />
               </Pressable>
             )}
           </View>
@@ -460,8 +460,8 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     borderColor: theme.colors.border,
   },
   filterTabActive: {
-    backgroundColor: theme.colors.secondary,
-    borderColor: theme.colors.secondary,
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
   },
   filterTabText: {
     color: theme.colors.textSecondary,
@@ -469,7 +469,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     fontWeight: theme.fonts.weight.medium,
   },
   filterTabTextActive: {
-    color: isDark ? '#000' : '#fff',
+    color: theme.colors.onPrimary,
     fontWeight: theme.fonts.weight.bold,
   },
   sortContainer: {
@@ -487,8 +487,8 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   sortButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: `${theme.colors.secondary}10`,
-    borderColor: `${theme.colors.secondary}30`,
+    backgroundColor: `${theme.colors.primary}12`,
+    borderColor: `${theme.colors.primaryGlow}38`,
     borderWidth: 1,
     borderRadius: theme.radius.sm,
     paddingHorizontal: 8,
@@ -497,7 +497,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   },
   sortButtonText: {
     fontSize: theme.fonts.size.xs,
-    color: theme.colors.secondaryGlow,
+    color: theme.colors.primaryGlow,
     fontWeight: theme.fonts.weight.semibold,
   },
   listContainer: {
@@ -656,16 +656,16 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: theme.colors.secondary,
+    backgroundColor: theme.colors.primary,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: theme.radius.md,
-    ...theme.shadows.glowCyan,
+    ...theme.shadows.glowIndigo,
   },
   emptyAddButtonText: {
     fontSize: theme.fonts.size.sm,
     fontWeight: theme.fonts.weight.bold,
-    color: isDark ? '#000' : '#fff',
+    color: theme.colors.onPrimary,
   },
   recurringBadge: {
     borderWidth: 1,
@@ -690,8 +690,8 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: `${theme.colors.primary}18`,
-    borderColor: `${theme.colors.primaryGlow}55`,
+    backgroundColor: `${theme.colors.primary}12`,
+    borderColor: `${theme.colors.primaryGlow}38`,
     borderWidth: 1,
     borderRadius: theme.radius.sm,
     paddingHorizontal: 6,
@@ -700,7 +700,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     flexShrink: 1,
   },
   reminderBadgeMuted: {
-    backgroundColor: 'rgba(100, 116, 139, 0.1)',
+    backgroundColor: theme.colors.surfaceSubtle,
     borderColor: theme.colors.border,
   },
   reminderBadgeText: {

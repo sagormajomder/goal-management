@@ -369,14 +369,14 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: theme.radius.round,
-    backgroundColor: 'rgba(6, 182, 212, 0.14)',
+    backgroundColor: `${theme.colors.primary}18`,
     borderWidth: 1,
-    borderColor: 'rgba(34, 211, 238, 0.4)',
+    borderColor: `${theme.colors.primaryGlow}55`,
   },
   todayChipText: {
     fontSize: 10,
     fontWeight: theme.fonts.weight.bold,
-    color: theme.colors.secondaryGlow,
+    color: theme.colors.primaryGlow,
   },
   weekdayRow: {
     flexDirection: 'row',
@@ -420,12 +420,12 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     opacity: 0.65,
   },
   dayCellCompleted: {
-    backgroundColor: `${theme.colors.success}26`,
+    backgroundColor: `${theme.colors.successGlow}24`,
     borderColor: theme.colors.successGlow,
   },
   dayCellToday: {
     borderWidth: 1.5,
-    borderColor: theme.colors.secondaryGlow,
+    borderColor: theme.colors.primaryGlow,
   },
   dayCellSelected: {
     borderWidth: 1.5,
@@ -456,7 +456,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     width: 4,
     height: 4,
     borderRadius: theme.radius.round,
-    backgroundColor: theme.colors.secondaryGlow,
+    backgroundColor: theme.colors.primaryGlow,
   },
   detailBanner: {
     marginTop: 12,

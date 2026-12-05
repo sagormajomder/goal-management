@@ -510,9 +510,7 @@ export default function GoalDetailsScreen() {
                     color={
                       goal.completed
                         ? theme.colors.textSecondary
-                        : isDark
-                          ? '#000'
-                          : '#fff'
+                        : theme.colors.onPrimary
                     }
                   />
                   <Text
@@ -572,7 +570,7 @@ export default function GoalDetailsScreen() {
                         size={20}
                         color={
                           isEnabled && !expired && !isPausedByCompletion
-                            ? theme.colors.secondaryGlow
+                            ? theme.colors.primaryGlow
                             : theme.colors.textMuted
                         }
                       />
@@ -804,13 +802,13 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     marginBottom: 20,
   },
   backButton: {
-    backgroundColor: theme.colors.secondary,
+    backgroundColor: theme.colors.primary,
     paddingHorizontal: 20,
     paddingVertical: 10,
     borderRadius: theme.radius.md,
   },
   backButtonText: {
-    color: isDark ? '#000' : '#fff',
+    color: theme.colors.onPrimary,
     fontWeight: theme.fonts.weight.bold,
     fontSize: theme.fonts.size.md,
   },
@@ -850,7 +848,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     gap: 4,
   },
   navEditText: {
-    color: theme.colors.secondaryGlow,
+    color: theme.colors.primaryGlow,
     fontSize: theme.fonts.size.sm,
     fontWeight: theme.fonts.weight.semibold,
   },
@@ -905,8 +903,8 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(6, 182, 212, 0.1)',
-    borderColor: 'rgba(6, 182, 212, 0.3)',
+    backgroundColor: theme.colors.surfaceSubtle,
+    borderColor: theme.colors.borderGlow,
     borderWidth: 1,
     borderRadius: theme.radius.sm,
     paddingHorizontal: 6,
@@ -914,8 +912,8 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   },
   recurringBadgeText: {
     fontSize: 9,
-    fontWeight: theme.fonts.weight.black,
-    color: theme.colors.secondaryGlow,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.textSecondary,
   },
   goalTitle: {
     fontSize: theme.fonts.size.xxl,
@@ -968,8 +966,8 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   },
   statBoxTotal: {
     width: '35%',
-    backgroundColor: 'rgba(99, 102, 241, 0.05)',
-    borderColor: 'rgba(99, 102, 241, 0.3)',
+    backgroundColor: `${theme.colors.primary}10`,
+    borderColor: `${theme.colors.primaryGlow}45`,
   },
   statBoxNumber: {
     fontSize: theme.fonts.size.giant,
@@ -1047,7 +1045,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: theme.radius.round,
-    backgroundColor: theme.colors.secondaryGlow,
+    backgroundColor: theme.colors.primaryGlow,
   },
   historyDate: {
     fontSize: theme.fonts.size.sm,
@@ -1098,7 +1096,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     borderRadius: theme.radius.sm,
   },
   logModePillActive: {
-    backgroundColor: theme.colors.secondary,
+    backgroundColor: theme.colors.primary,
   },
   logModeText: {
     fontSize: theme.fonts.size.xs,
@@ -1106,7 +1104,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     color: theme.colors.textSecondary,
   },
   logModeTextActive: {
-    color: isDark ? '#000' : '#fff',
+    color: theme.colors.onPrimary,
     fontWeight: theme.fonts.weight.bold,
   },
   groupedLogsContainer: {
@@ -1154,9 +1152,9 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     gap: 8,
   },
   groupCountBadge: {
-    backgroundColor: 'rgba(6, 182, 212, 0.14)',
+    backgroundColor: `${theme.colors.primary}18`,
     borderWidth: 1,
-    borderColor: 'rgba(34, 211, 238, 0.35)',
+    borderColor: `${theme.colors.primaryGlow}45`,
     borderRadius: theme.radius.round,
     paddingHorizontal: 8,
     paddingVertical: 2,
@@ -1164,7 +1162,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   groupCountText: {
     fontSize: 11,
     fontWeight: theme.fonts.weight.bold,
-    color: theme.colors.secondaryGlow,
+    color: theme.colors.primaryGlow,
   },
   groupBody: {
     paddingHorizontal: 16,
@@ -1194,12 +1192,12 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     justifyContent: 'center',
   },
   statusIconDone: {
-    backgroundColor: 'rgba(16, 185, 129, 0.14)',
-    borderColor: 'rgba(52, 211, 153, 0.4)',
+    backgroundColor: `${theme.colors.successGlow}18`,
+    borderColor: `${theme.colors.successGlow}55`,
   },
   statusIconPending: {
-    backgroundColor: 'rgba(245, 158, 11, 0.14)',
-    borderColor: 'rgba(245, 158, 11, 0.35)',
+    backgroundColor: `${theme.colors.warning}18`,
+    borderColor: `${theme.colors.warning}45`,
   },
   statusTextWrap: {
     flex: 1,
@@ -1224,7 +1222,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     gap: 8,
   },
   statusActionButtonComplete: {
-    backgroundColor: theme.colors.successGlow,
+    backgroundColor: theme.colors.success,
   },
   statusActionButtonUndo: {
     backgroundColor: theme.colors.surfaceSubtle,
@@ -1234,7 +1232,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   statusActionText: {
     fontSize: theme.fonts.size.sm,
     fontWeight: theme.fonts.weight.bold,
-    color: isDark ? '#000' : '#fff',
+    color: theme.colors.onPrimary,
   },
   statusActionTextUndo: {
     color: theme.colors.textSecondary,
@@ -1271,8 +1269,8 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     justifyContent: 'center',
   },
   reminderIconActive: {
-    backgroundColor: 'rgba(6, 182, 212, 0.14)',
-    borderColor: 'rgba(34, 211, 238, 0.4)',
+    backgroundColor: `${theme.colors.primary}18`,
+    borderColor: `${theme.colors.primaryGlow}45`,
   },
   reminderIconInactive: {
     backgroundColor: theme.colors.surfaceSubtle,
@@ -1298,13 +1296,13 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     paddingVertical: 7,
     borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: theme.colors.secondary,
-    backgroundColor: `${theme.colors.secondary}18`,
+    borderColor: theme.colors.primaryGlow,
+    backgroundColor: `${theme.colors.primary}18`,
   },
   reminderEditBtnText: {
     fontSize: theme.fonts.size.xs,
     fontWeight: theme.fonts.weight.bold,
-    color: theme.colors.secondaryGlow,
+    color: theme.colors.primaryGlow,
   },
   reminderNoteBox: {
     flexDirection: 'row',

@@ -113,7 +113,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                 <Ionicons
                   name="notifications"
                   size={18}
-                  color={theme.colors.secondaryGlow}
+                  color={theme.colors.primaryGlow}
                 />
               </View>
               <View>
@@ -182,7 +182,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                 pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
               ]}
             >
-              <Ionicons name="checkmark" size={18} color={isDark ? '#000' : '#fff'} />
+              <Ionicons name="checkmark" size={18} color={theme.colors.onPrimary} />
               <Text style={styles.saveText}>Set Reminder</Text>
             </Pressable>
           </View>
@@ -227,9 +227,9 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: theme.radius.md,
-    backgroundColor: `${theme.colors.secondary}20`,
+    backgroundColor: `${theme.colors.primary}20`,
     borderWidth: 1,
-    borderColor: theme.colors.secondaryGlow,
+    borderColor: theme.colors.primaryGlow,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -289,15 +289,15 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: theme.colors.secondary,
+    backgroundColor: theme.colors.primary,
     paddingVertical: 12,
     paddingHorizontal: 18,
     borderRadius: theme.radius.md,
-    ...theme.shadows.glowCyan,
+    ...theme.shadows.glowIndigo,
   },
   saveText: {
     fontSize: theme.fonts.size.sm,
     fontWeight: theme.fonts.weight.bold,
-    color: isDark ? '#000' : '#fff',
+    color: theme.colors.onPrimary,
   },
 });

@@ -210,13 +210,13 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     marginBottom: 20,
   },
   backButton: {
-    backgroundColor: theme.colors.secondary,
+    backgroundColor: theme.colors.primary,
     paddingHorizontal: 20,
     paddingVertical: 10,
     borderRadius: theme.radius.md,
   },
   backButtonText: {
-    color: isDark ? '#000' : '#fff',
+    color: theme.colors.onPrimary,
     fontWeight: theme.fonts.weight.bold,
     fontSize: theme.fonts.size.md,
   },
