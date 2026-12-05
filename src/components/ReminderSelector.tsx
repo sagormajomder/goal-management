@@ -35,6 +35,7 @@ interface ReminderSelectorProps {
   onChange: (next: GoalReminder) => void;
   isRecurring: boolean;
   error?: string;
+  hideMasterToggle?: boolean;
 }
 
 const TIME_PRESETS: { label: string; hour: number; minute: number }[] = [
@@ -53,6 +54,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
   onChange,
   isRecurring,
   error,
+  hideMasterToggle = false,
 }) => {
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [showHourGrid, setShowHourGrid] = useState(false);
@@ -241,13 +243,14 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
   return (
     <View style={styles.wrapper}>
       {/* Master Toggle Row */}
-      <View
-        style={[
-          styles.toggleCard,
-          value.enabled && styles.toggleCardActive,
-          error ? styles.toggleCardError : null,
-        ]}
-      >
+      {!hideMasterToggle && (
+        <View
+          style={[
+            styles.toggleCard,
+            value.enabled && styles.toggleCardActive,
+            error ? styles.toggleCardError : null,
+          ]}
+        >
         <View style={styles.toggleLeft}>
           <View
             style={[
@@ -291,18 +294,19 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
             value.enabled && styles.switchBaseActive,
           ]}
         >
-          <View
-            style={[
-              styles.switchThumb,
-              value.enabled && styles.switchThumbActive,
-            ]}
-          />
-        </Pressable>
-      </View>
+            <View
+              style={[
+                styles.switchThumb,
+                value.enabled && styles.switchThumbActive,
+              ]}
+            />
+          </Pressable>
+        </View>
+      )}
 
       {/* Expanded Reminder Configurator */}
-      {value.enabled && (
-        <View style={styles.configCard}>
+      {(value.enabled || hideMasterToggle) && (
+        <View style={[styles.configCard, hideMasterToggle && { marginTop: 0 }]}>
           {/* Frequency Selector */}
           <Text style={styles.sectionLabel}>Repeat Schedule</Text>
           <View style={styles.frequencyGrid}>

@@ -74,6 +74,13 @@ interface GoalContextType {
     color: string,
     iconType?: CategoryIconType
   ) => Promise<Category>;
+  editCategory: (
+    id: string,
+    label: string,
+    icon: string,
+    color: string,
+    iconType?: CategoryIconType
+  ) => Promise<Category | undefined>;
   deleteCategory: (id: string) => Promise<void>;
 }
 
@@ -513,6 +520,36 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return newCategory;
   };
 
+  const editCategory = async (
+    id: string,
+    label: string,
+    icon: string,
+    color: string,
+    iconType?: CategoryIconType
+  ): Promise<Category | undefined> => {
+    const existing = categories.find(c => c.id === id);
+    if (!existing || !existing.isCustom) return undefined;
+
+    const resolvedIconType: CategoryIconType =
+      iconType ?? (isEmojiIcon(icon) ? 'emoji' : 'ionicon');
+    const normalizedColor = normalizeHexColor(color) ?? color;
+
+    const updatedCategory: Category = {
+      ...existing,
+      label: label.trim(),
+      icon,
+      iconType: resolvedIconType,
+      color: normalizedColor,
+    };
+
+    const updatedCategories = categories.map(c =>
+      c.id === id ? updatedCategory : c
+    );
+    setCategories(updatedCategories);
+    await AsyncStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(updatedCategories));
+    return updatedCategory;
+  };
+
   const deleteCategory = async (id: string) => {
     // Restrict deleting default categories
     if (!categories.find(c => c.id === id)?.isCustom) return;
@@ -542,6 +579,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       logRecurringCompletion,
       deleteRecurringCompletion,
       addCategory,
+      editCategory,
       deleteCategory
     }}>
       {children}

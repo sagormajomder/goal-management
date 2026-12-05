@@ -1,5 +1,5 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,10 +12,69 @@ export default function EditGoalScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { goals } = useGoals();
-  const { showToast } = useNotification();
+  const { goals, deleteGoal } = useGoals();
+  const { showNotification, showToast } = useNotification();
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
   const goal = goals.find((g) => g.id === id);
+
+  const handleBack = useCallback(() => {
+    if (!hasUnsavedChanges) {
+      router.back();
+      return true;
+    }
+
+    showNotification({
+      title: 'Discard Changes?',
+      message: 'You have unsaved edits. Are you sure you want to leave without saving?',
+      variant: 'warning',
+      icon: 'alert-circle-outline',
+      actions: [
+        { text: 'Keep Editing', style: 'cancel' },
+        {
+          text: 'Discard',
+          style: 'destructive',
+          onPress: () => router.back(),
+        },
+      ],
+    });
+    return true;
+  }, [hasUnsavedChanges, router, showNotification]);
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      handleBack,
+    );
+    return () => subscription.remove();
+  }, [handleBack]);
+
+  const handleDeleteGoal = () => {
+    if (!goal) return;
+    showNotification({
+      title: 'Delete Goal',
+      message: `Are you sure you want to permanently delete "${goal.title}"?`,
+      variant: 'danger',
+      icon: 'trash-outline',
+      actions: [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            await deleteGoal(goal.id);
+            showToast({
+              title: 'Goal Deleted',
+              message: `"${goal.title}" was removed.`,
+              variant: 'info',
+              icon: 'trash-outline',
+            });
+            router.replace('/all' as any);
+          },
+        },
+      ],
+    });
+  };
 
   if (!goal) {
     return (
@@ -38,7 +97,7 @@ export default function EditGoalScreen() {
       {/* Custom Navigation Bar */}
       <View style={[styles.navBar, { paddingTop: insets.top + 12 }]}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={handleBack}
           style={({ pressed }) => [
             styles.backArrow,
             pressed && { opacity: 0.7 },
@@ -50,13 +109,27 @@ export default function EditGoalScreen() {
         <Text style={styles.navTitle} numberOfLines={1}>
           Edit Goal
         </Text>
-        <View style={styles.navRightSpacer} />
+        <Pressable
+          onPress={handleDeleteGoal}
+          hitSlop={8}
+          style={({ pressed }) => [
+            styles.deleteAction,
+            pressed && { opacity: 0.7 },
+          ]}
+        >
+          <Ionicons
+            name="trash-outline"
+            size={20}
+            color={Theme.colors.danger}
+          />
+        </Pressable>
       </View>
 
       <GoalForm
         mode="edit"
         initialGoal={goal}
         bottomPadding={Math.max(insets.bottom + 24, 40)}
+        onDirtyChange={setHasUnsavedChanges}
         onSuccess={({ goalTitle, reminderSummary, permissionDenied }) => {
           router.back();
           if (permissionDenied) {
@@ -114,8 +187,10 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     flex: 1,
   },
-  navRightSpacer: {
+  deleteAction: {
     width: 68,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
   },
   errorContainer: {
     flex: 1,
