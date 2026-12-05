@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { CategoryBuilderModal } from '../../components/CategoryBuilderModal';
 import { CategoryIcon } from '../../components/CategoryIcon';
 import { AppTheme } from '../../components/Theme';
@@ -29,6 +30,7 @@ const THEME_OPTIONS: {
 ];
 
 export default function SettingsScreen() {
+  const router = useRouter();
   const { categories, goals, deleteCategory } = useGoals();
   const { showNotification, showToast } = useNotification();
   const { theme, themePreference, setThemePreference, isDark } = useTheme();
@@ -289,6 +291,38 @@ export default function SettingsScreen() {
             renderCategoryRow(cat, idx === defaultCategories.length - 1),
           )}
         </View>
+
+        {/* App Guide / Welcome Tour Section */}
+        <Text style={styles.groupLabel}>Guide & Overview</Text>
+        <Pressable
+          onPress={() => router.push('/welcome' as any)}
+          style={({ pressed }) => [
+            styles.card,
+            styles.guideRow,
+            pressed && { opacity: 0.85 },
+          ]}
+        >
+          <View style={styles.categoryLeft}>
+            <View style={styles.guideIconWrap}>
+              <Ionicons
+                name="sparkles-outline"
+                size={18}
+                color={theme.colors.secondaryGlow}
+              />
+            </View>
+            <View style={styles.categoryMeta}>
+              <Text style={styles.categoryLabel}>Welcome & Feature Guide</Text>
+              <Text style={styles.categoryCount}>
+                Explore streaks, calendars, reminders & custom categories
+              </Text>
+            </View>
+          </View>
+          <Ionicons
+            name="chevron-forward"
+            size={18}
+            color={theme.colors.textMuted}
+          />
+        </Pressable>
       </ScrollView>
 
       <CategoryBuilderModal
@@ -512,5 +546,21 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     color: theme.colors.textSecondary,
     marginTop: 24,
     marginBottom: 10,
+  },
+  guideRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+  },
+  guideIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: theme.radius.round,
+    backgroundColor: `${theme.colors.secondary}18`,
+    borderWidth: 1,
+    borderColor: `${theme.colors.secondary}40`,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

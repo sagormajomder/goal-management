@@ -6,6 +6,7 @@ import {
   normalizeHexColor,
 } from '../utils/categoryAppearance';
 import { GoalReminder } from '../types/reminder';
+import { createDefaultGoals } from '../data/defaultGoals';
 import {
   cancelGoalNotificationsAsync,
   scheduleGoalNotificationsAsync,
@@ -89,6 +90,8 @@ const GoalContext = createContext<GoalContextType | undefined>(undefined);
 const GOALS_STORAGE_KEY = '@goals_app_data_v2'; // Version 2 database key
 const CATEGORIES_STORAGE_KEY = '@categories_app_data';
 const STREAK_STORAGE_KEY = '@longest_streak_val_v2';
+const DEFAULT_GOALS_SEEDED_KEY = '@default_goals_seeded_v1';
+const INSTALL_DATE_KEY = '@app_install_date_v1';
 
 // Get local date string YYYY-MM-DD
 const getLocalDateString = (isoString?: string) => {
@@ -117,9 +120,19 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const loadData = async () => {
       try {
         setupNotificationChannelAsync().catch(() => {});
-        const storedGoals = await AsyncStorage.getItem(GOALS_STORAGE_KEY);
-        const storedCategories = await AsyncStorage.getItem(CATEGORIES_STORAGE_KEY);
-        const storedLongest = await AsyncStorage.getItem(STREAK_STORAGE_KEY);
+        const [
+          storedGoals,
+          storedCategories,
+          storedLongest,
+          hasSeededDefaults,
+          storedInstallDate,
+        ] = await Promise.all([
+          AsyncStorage.getItem(GOALS_STORAGE_KEY),
+          AsyncStorage.getItem(CATEGORIES_STORAGE_KEY),
+          AsyncStorage.getItem(STREAK_STORAGE_KEY),
+          AsyncStorage.getItem(DEFAULT_GOALS_SEEDED_KEY),
+          AsyncStorage.getItem(INSTALL_DATE_KEY),
+        ]);
 
         let loadedCategories: Category[] = DEFAULT_CATEGORIES;
         if (storedCategories) {
@@ -129,8 +142,8 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         let loadedGoals: Goal[] = [];
         const todayStr = getLocalDateString();
-        
-        if (storedGoals) {
+
+        if (storedGoals !== null) {
           loadedGoals = JSON.parse(storedGoals);
           // For recurring goals, dynamically evaluate if completed today
           loadedGoals = loadedGoals.map(g => {
@@ -141,6 +154,24 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
             return g;
           });
           setGoals(loadedGoals);
+
+          if (hasSeededDefaults !== 'true') {
+            await AsyncStorage.setItem(DEFAULT_GOALS_SEEDED_KEY, 'true');
+          }
+        } else if (hasSeededDefaults !== 'true') {
+          // First-time install: seed starter one-time & recurring goals dated to install day
+          const installDate = storedInstallDate ? new Date(storedInstallDate) : new Date();
+          const validInstallDate = Number.isNaN(installDate.getTime())
+            ? new Date()
+            : installDate;
+          loadedGoals = createDefaultGoals(validInstallDate);
+          setGoals(loadedGoals);
+
+          await AsyncStorage.multiSet([
+            [GOALS_STORAGE_KEY, JSON.stringify(loadedGoals)],
+            [DEFAULT_GOALS_SEEDED_KEY, 'true'],
+            [INSTALL_DATE_KEY, validInstallDate.toISOString()],
+          ]);
         }
 
         if (storedLongest) {
