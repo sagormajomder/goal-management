@@ -43,13 +43,9 @@ Goal Management is a clean, focused habit and goal tracker designed to help you 
 • Check off goals directly from the Home Focus Board or All Goals tab to grow your daily streak.
 • Open any goal to explore its completion calendar, analytics, and timestamped history logs.
 
+Why Choose This App?
+• 100% Free: No ads and no hidden in-app purchases.
+• Complete Privacy: Zero user data collected or shared with third parties.
+• Offline First: Works completely offline with 100% on-device storage and local notifications.
+
 ---
-
-## Play Console Metadata Reference
-
-- **App Category:** Productivity
-- **Pricing:** Free (No Ads, No In-App Purchases)
-- **Data Safety Summary:**
-  - Collects user data? **No**
-  - Shares user data with third parties? **No**
-  - Works offline? **Yes (100% on-device storage & local notifications)**
