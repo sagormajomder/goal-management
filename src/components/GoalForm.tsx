@@ -13,8 +13,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { Theme } from './Theme';
 import { CategoryIcon } from './CategoryIcon';
 import { CustomColorPicker } from './CustomColorPicker';
+import { ReminderSelector } from './ReminderSelector';
 import { Goal, useGoals } from '../context/GoalContext';
 import { useNotification } from '../context/NotificationContext';
+import { GoalReminder } from '../types/reminder';
+import {
+  createDefaultReminder,
+  formatReminderSummary,
+  isReminderExpired,
+} from '../utils/reminderFormatting';
 import {
   CategoryIconType,
   extractLatestEmoji,
@@ -70,7 +77,11 @@ interface GoalFormProps {
   mode: 'add' | 'edit';
   initialGoal?: Goal;
   bottomPadding?: number;
-  onSuccess?: (result: { goalTitle: string }) => void;
+  onSuccess?: (result: {
+    goalTitle: string;
+    reminderSummary?: string;
+    permissionDenied?: boolean;
+  }) => void;
 }
 
 /**
@@ -103,6 +114,13 @@ export const GoalForm: React.FC<GoalFormProps> = ({
   const [isRecurring, setIsRecurring] = useState(
     Boolean(initialGoal?.isRecurring),
   );
+  const [reminder, setReminder] = useState<GoalReminder>(() =>
+    initialGoal?.reminder
+      ? { ...initialGoal.reminder }
+      : createDefaultReminder(Boolean(initialGoal?.isRecurring)),
+  );
+  const [reminderTouched, setReminderTouched] = useState(false);
+  const [reminderError, setReminderError] = useState('');
   const [error, setError] = useState('');
 
   // Custom Category Builder State
@@ -140,6 +158,13 @@ export const GoalForm: React.FC<GoalFormProps> = ({
       setPriority(initialGoal.priority);
       setCategoryId(initialGoal.category);
       setIsRecurring(Boolean(initialGoal.isRecurring));
+      setReminder(
+        initialGoal.reminder
+          ? { ...initialGoal.reminder }
+          : createDefaultReminder(Boolean(initialGoal.isRecurring)),
+      );
+      setReminderTouched(false);
+      setReminderError('');
       setError('');
       resetCategoryBuilder();
     }
@@ -179,6 +204,12 @@ export const GoalForm: React.FC<GoalFormProps> = ({
     }
   };
 
+  const handleReminderChange = (next: GoalReminder) => {
+    setReminder(next);
+    setReminderTouched(true);
+    if (reminderError) setReminderError('');
+  };
+
   const handleSubmit = async () => {
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
@@ -186,26 +217,51 @@ export const GoalForm: React.FC<GoalFormProps> = ({
       return;
     }
 
+    const wasOriginallyExpired = Boolean(
+      isEdit && initialGoal?.reminder && isReminderExpired(initialGoal.reminder),
+    );
+    if (
+      reminder.enabled &&
+      reminder.frequency === 'once' &&
+      isReminderExpired(reminder) &&
+      (!wasOriginallyExpired || reminderTouched)
+    ) {
+      setReminderError(
+        'Please choose a future date and time for this one-time reminder.',
+      );
+      return;
+    }
+
+    const reminderSummary = reminder.enabled
+      ? formatReminderSummary(reminder)
+      : undefined;
+
     try {
       if (isEdit && initialGoal) {
-        await editGoal(
+        const result = await editGoal(
           initialGoal.id,
           trimmedTitle,
           description,
           priority,
           categoryId,
           isRecurring,
+          reminder,
         );
-        onSuccess?.({ goalTitle: trimmedTitle });
+        onSuccess?.({
+          goalTitle: trimmedTitle,
+          reminderSummary,
+          permissionDenied: result?.notificationStatus?.permissionDenied,
+        });
         return;
       }
 
-      await addGoal(
+      const result = await addGoal(
         trimmedTitle,
         description,
         priority,
         categoryId,
         isRecurring,
+        reminder,
       );
 
       // Reset form after creation
@@ -214,10 +270,17 @@ export const GoalForm: React.FC<GoalFormProps> = ({
       setPriority('medium');
       setCategoryId('personal');
       setIsRecurring(false);
+      setReminder(createDefaultReminder(false));
+      setReminderTouched(false);
+      setReminderError('');
       setError('');
       resetCategoryBuilder();
 
-      onSuccess?.({ goalTitle: trimmedTitle });
+      onSuccess?.({
+        goalTitle: trimmedTitle,
+        reminderSummary,
+        permissionDenied: result.notificationStatus?.permissionDenied,
+      });
     } catch (e) {
       console.error(e);
       showNotification({
@@ -376,7 +439,13 @@ export const GoalForm: React.FC<GoalFormProps> = ({
               </Text>
             </View>
             <Pressable
-              onPress={() => setIsRecurring(!isRecurring)}
+              onPress={() => {
+                const nextRecurring = !isRecurring;
+                setIsRecurring(nextRecurring);
+                if (!reminder.enabled && !reminderTouched) {
+                  setReminder(createDefaultReminder(nextRecurring));
+                }
+              }}
               hitSlop={8}
               style={[
                 styles.switchBase,
@@ -391,6 +460,14 @@ export const GoalForm: React.FC<GoalFormProps> = ({
               />
             </Pressable>
           </View>
+
+          {/* Reminder Selector */}
+          <ReminderSelector
+            value={reminder}
+            onChange={handleReminderChange}
+            isRecurring={isRecurring}
+            error={reminderError}
+          />
 
           {/* Category Grid Section */}
           <View style={styles.categoryHeader}>

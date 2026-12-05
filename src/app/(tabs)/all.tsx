@@ -14,6 +14,10 @@ import { Theme } from '../../components/Theme';
 import { Goal, useGoals } from '../../context/GoalContext';
 import { useNotification } from '../../context/NotificationContext';
 import { ensureVisibleOnDark } from '../../utils/categoryAppearance';
+import {
+  formatReminderCompact,
+  isReminderExpired,
+} from '../../utils/reminderFormatting';
 
 type FilterType = 'all' | 'pending' | 'completed';
 type SortType = 'newest' | 'priority';
@@ -231,6 +235,38 @@ export default function AllGoalsScreen() {
                         { color: Theme.colors.secondaryGlow },
                       ]}>
                       Recurring 🔄
+                    </Text>
+                  </View>
+                )}
+
+                {item.reminder?.enabled && (
+                  <View
+                    style={[
+                      styles.reminderBadge,
+                      (item.completed && !item.isRecurring) ||
+                      isReminderExpired(item.reminder)
+                        ? styles.reminderBadgeMuted
+                        : null,
+                    ]}>
+                    <Ionicons
+                      name='notifications-outline'
+                      size={11}
+                      color={
+                        (item.completed && !item.isRecurring) ||
+                        isReminderExpired(item.reminder)
+                          ? Theme.colors.textMuted
+                          : Theme.colors.primaryGlow
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.reminderBadgeText,
+                        ((item.completed && !item.isRecurring) ||
+                          isReminderExpired(item.reminder)) &&
+                          styles.reminderBadgeTextMuted,
+                      ]}
+                      numberOfLines={1}>
+                      {formatReminderCompact(item.reminder)}
                     </Text>
                   </View>
                 )}
@@ -646,5 +682,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: Theme.radius.sm,
+  },
+  reminderBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: `${Theme.colors.primary}18`,
+    borderColor: `${Theme.colors.primaryGlow}55`,
+    borderWidth: 1,
+    borderRadius: Theme.radius.sm,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    maxWidth: 180,
+    flexShrink: 1,
+  },
+  reminderBadgeMuted: {
+    backgroundColor: 'rgba(100, 116, 139, 0.1)',
+    borderColor: Theme.colors.border,
+  },
+  reminderBadgeText: {
+    fontSize: 9,
+    fontWeight: Theme.fonts.weight.bold,
+    color: Theme.colors.primaryGlow,
+    flexShrink: 1,
+  },
+  reminderBadgeTextMuted: {
+    color: Theme.colors.textMuted,
   },
 });

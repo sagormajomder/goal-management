@@ -10,8 +10,9 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Theme } from '../../components/Theme';
-import { useGoals, Goal } from '../../context/GoalContext';
+import { useGoals } from '../../context/GoalContext';
 import { CircularProgress } from '../../components/CircularProgress';
+import { formatReminderCompact } from '../../utils/reminderFormatting';
 
 export default function DashboardScreen() {
   const { goals, currentStreak, longestStreak, toggleComplete } = useGoals();
@@ -231,6 +232,18 @@ export default function DashboardScreen() {
                       <Text style={styles.focusItemDesc} numberOfLines={1}>
                         {goal.description}
                       </Text>
+                    ) : null}
+                    {goal.reminder?.enabled ? (
+                      <View style={styles.focusReminderRow}>
+                        <Ionicons
+                          name="notifications-outline"
+                          size={11}
+                          color={Theme.colors.primaryGlow}
+                        />
+                        <Text style={styles.focusReminderText} numberOfLines={1}>
+                          {formatReminderCompact(goal.reminder)}
+                        </Text>
+                      </View>
                     ) : null}
                   </View>
                 </Pressable>
@@ -543,6 +556,17 @@ const styles = StyleSheet.create({
     fontSize: Theme.fonts.size.xs,
     color: Theme.colors.textSecondary,
     marginTop: 2,
+  },
+  focusReminderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 4,
+  },
+  focusReminderText: {
+    fontSize: 11,
+    color: Theme.colors.primaryGlow,
+    fontWeight: Theme.fonts.weight.medium,
   },
   focusCheckCircle: {
     padding: 4,

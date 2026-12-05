@@ -57,11 +57,22 @@ export default function EditGoalScreen() {
         mode="edit"
         initialGoal={goal}
         bottomPadding={Math.max(insets.bottom + 24, 40)}
-        onSuccess={({ goalTitle }) => {
+        onSuccess={({ goalTitle, reminderSummary, permissionDenied }) => {
           router.back();
+          if (permissionDenied) {
+            showToast({
+              title: 'Saved (Notifications Off)',
+              message: `Changes saved for "${goalTitle}", but notification permission is disabled.`,
+              variant: 'warning',
+              icon: 'notifications-off-outline',
+            });
+            return;
+          }
           showToast({
             title: 'Goal Updated',
-            message: `Changes to "${goalTitle}" have been saved.`,
+            message: reminderSummary
+              ? `"${goalTitle}" saved • Reminder: ${reminderSummary}`
+              : `Changes to "${goalTitle}" have been saved.`,
             variant: 'success',
           });
         }}

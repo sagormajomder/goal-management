@@ -24,6 +24,13 @@ import {
   parseValidDate,
   toLocalDateKey,
 } from '../../utils/dateUtils';
+import {
+  formatDateKeyLabel,
+  formatReminderSummary,
+  formatTime12h,
+  getNextReminderDate,
+  isReminderExpired,
+} from '../../utils/reminderFormatting';
 
 type LogViewMode = 'all' | 'week' | 'month';
 
@@ -507,6 +514,104 @@ export default function GoalDetailsScreen() {
                     {buttonLabel}
                   </Text>
                 </Pressable>
+              </View>
+            </>
+          );
+        })()}
+
+        {/* Reminder Status Card */}
+        {(() => {
+          const reminder = goal.reminder;
+          const isEnabled = Boolean(reminder?.enabled);
+          const isPausedByCompletion = Boolean(
+            isEnabled && !goal.isRecurring && goal.completed,
+          );
+          const expired = Boolean(
+            isEnabled && !isPausedByCompletion && isReminderExpired(reminder),
+          );
+          const nextDate =
+            isEnabled && !isPausedByCompletion && !expired
+              ? getNextReminderDate(reminder)
+              : null;
+
+          const nextText = nextDate
+            ? `${formatDateKeyLabel(toLocalDateKey(nextDate))} at ${formatTime12h(
+                nextDate.getHours(),
+                nextDate.getMinutes(),
+              )}`
+            : null;
+
+          return (
+            <>
+              <Text style={styles.sectionTitle}>Reminder</Text>
+              <View style={styles.reminderCard}>
+                <View style={styles.reminderTopRow}>
+                  <View style={styles.reminderLeft}>
+                    <View
+                      style={[
+                        styles.reminderIconWrap,
+                        isEnabled && !expired && !isPausedByCompletion
+                          ? styles.reminderIconActive
+                          : styles.reminderIconInactive,
+                      ]}>
+                      <Ionicons
+                        name={
+                          isEnabled
+                            ? 'notifications-outline'
+                            : 'notifications-off-outline'
+                        }
+                        size={20}
+                        color={
+                          isEnabled && !expired && !isPausedByCompletion
+                            ? Theme.colors.secondaryGlow
+                            : Theme.colors.textMuted
+                        }
+                      />
+                    </View>
+                    <View style={styles.reminderTextCol}>
+                      <Text style={styles.reminderTitle}>
+                        {isEnabled
+                          ? formatReminderSummary(reminder)
+                          : 'No Reminder Set'}
+                      </Text>
+                      <Text style={styles.reminderSubtitle}>
+                        {!isEnabled
+                          ? 'Add a reminder to receive notifications for this goal.'
+                          : isPausedByCompletion
+                            ? 'Paused because this goal is completed.'
+                            : expired
+                              ? 'This one-time reminder has already passed.'
+                              : nextText
+                                ? `Next alert: ${nextText}`
+                                : 'Scheduled'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Pressable
+                    onPress={() => router.push(`/goal/edit/${goal.id}` as any)}
+                    style={({ pressed }) => [
+                      styles.reminderEditBtn,
+                      pressed && { opacity: 0.75 },
+                    ]}>
+                    <Text style={styles.reminderEditBtnText}>
+                      {isEnabled ? 'Edit' : 'Add'}
+                    </Text>
+                  </Pressable>
+                </View>
+
+                {isEnabled && reminder?.note ? (
+                  <View style={styles.reminderNoteBox}>
+                    <Ionicons
+                      name='chatbubble-ellipses-outline'
+                      size={13}
+                      color={Theme.colors.textSecondary}
+                    />
+                    <Text style={styles.reminderNoteText}>
+                      {reminder.note}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
             </>
           );
@@ -1124,5 +1229,89 @@ const styles = StyleSheet.create({
   },
   statusActionTextUndo: {
     color: Theme.colors.textSecondary,
+  },
+  reminderCard: {
+    backgroundColor: Theme.colors.card,
+    borderRadius: Theme.radius.lg,
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    padding: 16,
+    marginBottom: 24,
+    gap: 12,
+    ...Theme.shadows.subtle,
+  },
+  reminderTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  reminderLeft: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  reminderIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: Theme.radius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reminderIconActive: {
+    backgroundColor: 'rgba(6, 182, 212, 0.14)',
+    borderColor: 'rgba(34, 211, 238, 0.4)',
+  },
+  reminderIconInactive: {
+    backgroundColor: 'rgba(30, 41, 75, 0.45)',
+    borderColor: Theme.colors.border,
+  },
+  reminderTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  reminderTitle: {
+    fontSize: Theme.fonts.size.sm,
+    fontWeight: Theme.fonts.weight.bold,
+    color: Theme.colors.text,
+  },
+  reminderSubtitle: {
+    fontSize: Theme.fonts.size.xs,
+    color: Theme.colors.textSecondary,
+    marginTop: 2,
+    lineHeight: 17,
+  },
+  reminderEditBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: Theme.radius.sm,
+    borderWidth: 1,
+    borderColor: Theme.colors.secondary,
+    backgroundColor: `${Theme.colors.secondary}18`,
+  },
+  reminderEditBtnText: {
+    fontSize: Theme.fonts.size.xs,
+    fontWeight: Theme.fonts.weight.bold,
+    color: Theme.colors.secondaryGlow,
+  },
+  reminderNoteBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: Theme.radius.sm,
+    backgroundColor: 'rgba(9, 13, 22, 0.45)',
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+  },
+  reminderNoteText: {
+    flex: 1,
+    fontSize: Theme.fonts.size.xs,
+    color: Theme.colors.textSecondary,
+    fontStyle: 'italic',
   },
 });

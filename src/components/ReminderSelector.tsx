@@ -1,0 +1,1590 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Theme } from './Theme';
+import {
+  GoalReminder,
+  REMINDER_FREQUENCIES,
+  ReminderFrequency,
+  WEEKDAY_OPTIONS,
+} from '../types/reminder';
+import { toLocalDateKey } from '../utils/dateUtils';
+import {
+  buildLocalDateTime,
+  formatDateKeyLabel,
+  formatOrdinalDay,
+  formatReminderSummary,
+  formatTime12h,
+  getNextReminderDate,
+  isReminderExpired,
+  shiftDateKey,
+} from '../utils/reminderFormatting';
+import { ensureNotificationPermissionsAsync } from '../utils/reminderNotifications';
+
+interface ReminderSelectorProps {
+  value: GoalReminder;
+  onChange: (next: GoalReminder) => void;
+  isRecurring: boolean;
+  error?: string;
+}
+
+const TIME_PRESETS: { label: string; hour: number; minute: number }[] = [
+  { label: '8:00 AM', hour: 8, minute: 0 },
+  { label: '12:00 PM', hour: 12, minute: 0 },
+  { label: '6:00 PM', hour: 18, minute: 0 },
+  { label: '9:00 PM', hour: 21, minute: 0 },
+];
+
+const MINUTE_PRESETS = [0, 15, 30, 45];
+const HOURS_12 = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+const MONTHLY_QUICK_DAYS = [1, 10, 15, 28];
+
+export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
+  value,
+  onChange,
+  isRecurring,
+  error,
+}) => {
+  const [permissionDenied, setPermissionDenied] = useState(false);
+  const [showHourGrid, setShowHourGrid] = useState(false);
+  const [showDateCalendar, setShowDateCalendar] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const base = value.dateKey
+      ? buildLocalDateTime(value.dateKey, 12, 0)
+      : new Date();
+    const ref = base ?? new Date();
+    return new Date(ref.getFullYear(), ref.getMonth(), 1);
+  });
+
+  const period: 'AM' | 'PM' = value.hour >= 12 ? 'PM' : 'AM';
+  const hour12 = value.hour % 12 === 0 ? 12 : value.hour % 12;
+
+  const nextTriggerDate = useMemo(() => getNextReminderDate(value), [value]);
+  const isExpired = useMemo(() => isReminderExpired(value), [value]);
+
+  const handleToggleEnabled = async () => {
+    const nextEnabled = !value.enabled;
+
+    if (!nextEnabled) {
+      onChange({ ...value, enabled: false });
+      return;
+    }
+
+    // If enabling for the first time, pick a future-safe default for 'once'
+    const now = new Date();
+    let updated: GoalReminder = { ...value, enabled: true };
+    if (updated.frequency === 'once' && isReminderExpired(updated, now)) {
+      const inOneHour = new Date(now.getTime() + 60 * 60 * 1000);
+      updated = {
+        ...updated,
+        dateKey: toLocalDateKey(inOneHour),
+        hour: inOneHour.getHours(),
+        minute: Math.floor(inOneHour.getMinutes() / 5) * 5,
+      };
+    } else if (
+      updated.frequency === 'weekly' &&
+      (!updated.weekdays || updated.weekdays.length === 0)
+    ) {
+      updated = { ...updated, weekdays: [2, 4, 6] };
+    } else if (isRecurring && !value.enabled && value.frequency === 'once') {
+      updated = { ...updated, frequency: 'daily' };
+    }
+
+    onChange(updated);
+
+    const perm = await ensureNotificationPermissionsAsync();
+    setPermissionDenied(!perm.granted && !perm.unsupportedWeb);
+  };
+
+  const handleSelectFrequency = (frequency: ReminderFrequency) => {
+    const now = new Date();
+    let next: GoalReminder = { ...value, frequency };
+
+    if (frequency === 'once') {
+      if (!next.dateKey || isReminderExpired(next, now)) {
+        const tomorrow = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate() + 1,
+        );
+        next.dateKey = toLocalDateKey(tomorrow);
+      }
+    } else if (frequency === 'weekly') {
+      if (!next.weekdays || next.weekdays.length === 0) {
+        next.weekdays = [2, 4, 6];
+      }
+    } else if (frequency === 'monthly') {
+      if (!next.monthDay || next.monthDay < 1 || next.monthDay > 28) {
+        next.monthDay = Math.min(28, now.getDate());
+      }
+    }
+
+    onChange(next);
+  };
+
+  const setHour12 = (nextHour12: number, nextPeriod: 'AM' | 'PM') => {
+    let h24 = nextHour12 % 12;
+    if (nextPeriod === 'PM') h24 += 12;
+    onChange({ ...value, hour: h24 });
+  };
+
+  const stepHour = (delta: number) => {
+    const nextHour = (value.hour + delta + 24) % 24;
+    onChange({ ...value, hour: nextHour });
+  };
+
+  const stepMinute = (delta: number) => {
+    const nextMinute = (value.minute + delta + 60) % 60;
+    onChange({ ...value, minute: nextMinute });
+  };
+
+  const applyOnceRelativeMinutes = (minutesFromNow: number) => {
+    const target = new Date(Date.now() + minutesFromNow * 60 * 1000);
+    onChange({
+      ...value,
+      frequency: 'once',
+      dateKey: toLocalDateKey(target),
+      hour: target.getHours(),
+      minute: target.getMinutes(),
+    });
+  };
+
+  const applyOncePreset = (daysOffset: number, hour: number, minute: number) => {
+    const now = new Date();
+    const target = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() + daysOffset,
+    );
+    onChange({
+      ...value,
+      frequency: 'once',
+      dateKey: toLocalDateKey(target),
+      hour,
+      minute,
+    });
+  };
+
+  const toggleWeekday = (weekday: number) => {
+    const current = value.weekdays ?? [];
+    if (current.includes(weekday)) {
+      if (current.length <= 1) return; // Keep at least 1 day selected
+      onChange({
+        ...value,
+        weekdays: current.filter((d) => d !== weekday).sort((a, b) => a - b),
+      });
+    } else {
+      onChange({
+        ...value,
+        weekdays: [...current, weekday].sort((a, b) => a - b),
+      });
+    }
+  };
+
+  const isSameWeekdaySet = (targetDays: number[]) => {
+    const current = [...(value.weekdays ?? [])].sort((a, b) => a - b);
+    const sortedTarget = [...targetDays].sort((a, b) => a - b);
+    return (
+      current.length === sortedTarget.length &&
+      current.every((day, idx) => day === sortedTarget[idx])
+    );
+  };
+
+  const formatNextTriggerLabel = () => {
+    if (!nextTriggerDate) return '';
+    const dateKey = toLocalDateKey(nextTriggerDate);
+    const dayLabel = formatDateKeyLabel(dateKey);
+    const timeLabel = formatTime12h(
+      nextTriggerDate.getHours(),
+      nextTriggerDate.getMinutes(),
+    );
+    return `${dayLabel} at ${timeLabel}`;
+  };
+
+  // Calendar grid rows (7 cells per row) for the modal date picker
+  const calendarWeeks = useMemo(() => {
+    const year = calendarMonth.getFullYear();
+    const month = calendarMonth.getMonth();
+    const firstWeekday = new Date(year, month, 1).getDay(); // 0..6
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const cells: (Date | null)[] = [];
+    for (let i = 0; i < firstWeekday; i++) {
+      cells.push(null);
+    }
+    for (let day = 1; day <= daysInMonth; day++) {
+      cells.push(new Date(year, month, day));
+    }
+    while (cells.length % 7 !== 0) {
+      cells.push(null);
+    }
+
+    const weeks: (Date | null)[][] = [];
+    for (let i = 0; i < cells.length; i += 7) {
+      weeks.push(cells.slice(i, i + 7));
+    }
+    return weeks;
+  }, [calendarMonth]);
+
+  const todayKey = toLocalDateKey(new Date());
+  const selectedDateKey = value.dateKey ?? todayKey;
+
+  return (
+    <View style={styles.wrapper}>
+      {/* Master Toggle Row */}
+      <View
+        style={[
+          styles.toggleCard,
+          value.enabled && styles.toggleCardActive,
+          error ? styles.toggleCardError : null,
+        ]}
+      >
+        <View style={styles.toggleLeft}>
+          <View
+            style={[
+              styles.bellBadge,
+              value.enabled && styles.bellBadgeActive,
+            ]}
+          >
+            <Ionicons
+              name={value.enabled ? 'notifications' : 'notifications-outline'}
+              size={18}
+              color={
+                value.enabled
+                  ? Theme.colors.secondaryGlow
+                  : Theme.colors.textSecondary
+              }
+            />
+          </View>
+          <View style={styles.toggleTextCol}>
+            <Text style={styles.toggleTitle}>Goal Reminder</Text>
+            <Text
+              style={[
+                styles.toggleSubtitle,
+                value.enabled && styles.toggleSubtitleActive,
+              ]}
+              numberOfLines={1}
+            >
+              {value.enabled
+                ? formatReminderSummary(value)
+                : 'Get notified so you never miss this goal'}
+            </Text>
+          </View>
+        </View>
+
+        <Pressable
+          onPress={handleToggleEnabled}
+          hitSlop={8}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: value.enabled }}
+          style={[
+            styles.switchBase,
+            value.enabled && styles.switchBaseActive,
+          ]}
+        >
+          <View
+            style={[
+              styles.switchThumb,
+              value.enabled && styles.switchThumbActive,
+            ]}
+          />
+        </Pressable>
+      </View>
+
+      {/* Expanded Reminder Configurator */}
+      {value.enabled && (
+        <View style={styles.configCard}>
+          {/* Frequency Selector */}
+          <Text style={styles.sectionLabel}>Repeat Schedule</Text>
+          <View style={styles.frequencyGrid}>
+            {REMINDER_FREQUENCIES.map((item) => {
+              const isSelected = value.frequency === item.value;
+              return (
+                <Pressable
+                  key={item.value}
+                  onPress={() => handleSelectFrequency(item.value)}
+                  style={[
+                    styles.frequencyPill,
+                    isSelected && styles.frequencyPillActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.frequencyLabel,
+                      isSelected && styles.frequencyLabelActive,
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* Frequency-Specific Controls */}
+          {value.frequency === 'once' && (
+            <View style={styles.subSection}>
+              <Text style={styles.sectionLabel}>Quick Schedule</Text>
+              <ScrollView
+                horizontal={true}
+                showsHorizontalScrollIndicator={false}
+                nestedScrollEnabled={true}
+                contentContainerStyle={styles.chipRow}
+              >
+                <Pressable
+                  onPress={() => applyOnceRelativeMinutes(15)}
+                  style={styles.quickChip}
+                >
+                  <Text style={styles.quickChipText}>In 15m</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => applyOnceRelativeMinutes(60)}
+                  style={styles.quickChip}
+                >
+                  <Text style={styles.quickChipText}>In 1 hour</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => applyOncePreset(0, 20, 0)}
+                  style={styles.quickChip}
+                >
+                  <Text style={styles.quickChipText}>Tonight 8 PM</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => applyOncePreset(1, 9, 0)}
+                  style={styles.quickChip}
+                >
+                  <Text style={styles.quickChipText}>Tomorrow 9 AM</Text>
+                </Pressable>
+              </ScrollView>
+
+              <Text style={[styles.sectionLabel, { marginTop: 12 }]}>
+                Reminder Date
+              </Text>
+              <View style={styles.dateRow}>
+                <Pressable
+                  onPress={() => {
+                    const prevKey = shiftDateKey(selectedDateKey, -1);
+                    if (prevKey >= todayKey) {
+                      onChange({ ...value, dateKey: prevKey });
+                    }
+                  }}
+                  disabled={selectedDateKey <= todayKey}
+                  style={[
+                    styles.stepperBtn,
+                    selectedDateKey <= todayKey && styles.stepperBtnDisabled,
+                  ]}
+                >
+                  <Ionicons
+                    name="chevron-back"
+                    size={16}
+                    color={
+                      selectedDateKey <= todayKey
+                        ? Theme.colors.textMuted
+                        : Theme.colors.text
+                    }
+                  />
+                </Pressable>
+
+                <Pressable
+                  onPress={() => {
+                    const parsed = buildLocalDateTime(selectedDateKey, 12, 0);
+                    if (parsed) {
+                      setCalendarMonth(
+                        new Date(parsed.getFullYear(), parsed.getMonth(), 1),
+                      );
+                    }
+                    setShowDateCalendar(true);
+                  }}
+                  style={styles.dateDisplayBtn}
+                >
+                  <Ionicons
+                    name="calendar-outline"
+                    size={16}
+                    color={Theme.colors.secondaryGlow}
+                  />
+                  <Text style={styles.dateDisplayText} numberOfLines={1}>
+                    {(() => {
+                      const d = buildLocalDateTime(selectedDateKey, 12, 0);
+                      const relative = formatDateKeyLabel(selectedDateKey);
+                      if (!d) return selectedDateKey;
+                      const formatted = d.toLocaleDateString(undefined, {
+                        month: 'short',
+                        day: 'numeric',
+                      });
+                      return relative === 'Today' || relative === 'Tomorrow'
+                        ? `${relative}, ${formatted}`
+                        : d.toLocaleDateString(undefined, {
+                            weekday: 'short',
+                            month: 'short',
+                            day: 'numeric',
+                          });
+                    })()}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() =>
+                    onChange({
+                      ...value,
+                      dateKey: shiftDateKey(selectedDateKey, 1),
+                    })
+                  }
+                  style={styles.stepperBtn}
+                >
+                  <Ionicons
+                    name="chevron-forward"
+                    size={16}
+                    color={Theme.colors.text}
+                  />
+                </Pressable>
+              </View>
+            </View>
+          )}
+
+          {value.frequency === 'weekly' && (
+            <View style={styles.subSection}>
+              <Text style={styles.sectionLabel}>Repeat Days</Text>
+              <View style={styles.weekdayRow}>
+                {WEEKDAY_OPTIONS.map((day) => {
+                  const isSelected = (value.weekdays ?? []).includes(day.value);
+                  return (
+                    <Pressable
+                      key={day.value}
+                      onPress={() => toggleWeekday(day.value)}
+                      style={[
+                        styles.weekdayCircle,
+                        isSelected && styles.weekdayCircleActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.weekdayLabel,
+                          isSelected && styles.weekdayLabelActive,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {day.shortLabel.slice(0, 2)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <ScrollView
+                horizontal={true}
+                showsHorizontalScrollIndicator={false}
+                nestedScrollEnabled={true}
+                contentContainerStyle={[styles.chipRow, { marginTop: 10 }]}
+              >
+                {[
+                  { label: 'Weekdays', days: [2, 3, 4, 5, 6] },
+                  { label: 'Weekends', days: [1, 7] },
+                  { label: 'M / W / F', days: [2, 4, 6] },
+                  { label: 'Every Day', days: [1, 2, 3, 4, 5, 6, 7] },
+                ].map((preset) => {
+                  const active = isSameWeekdaySet(preset.days);
+                  return (
+                    <Pressable
+                      key={preset.label}
+                      onPress={() =>
+                        onChange({ ...value, weekdays: preset.days })
+                      }
+                      style={[
+                        styles.quickChip,
+                        active && styles.quickChipActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.quickChipText,
+                          active && styles.quickChipTextActive,
+                        ]}
+                      >
+                        {preset.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          )}
+
+          {value.frequency === 'monthly' && (
+            <View style={styles.subSection}>
+              <View style={styles.labelRow}>
+                <Text style={styles.sectionLabel}>Day of Month</Text>
+                <Text style={styles.helperCaption}>
+                  1st–28th repeats every month
+                </Text>
+              </View>
+
+              <View style={styles.monthlyQuickRow}>
+                {MONTHLY_QUICK_DAYS.map((day) => {
+                  const active = (value.monthDay ?? 1) === day;
+                  return (
+                    <Pressable
+                      key={day}
+                      onPress={() => onChange({ ...value, monthDay: day })}
+                      style={[
+                        styles.quickChip,
+                        active && styles.quickChipActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.quickChipText,
+                          active && styles.quickChipTextActive,
+                        ]}
+                      >
+                        {formatOrdinalDay(day)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <ScrollView
+                horizontal={true}
+                showsHorizontalScrollIndicator={false}
+                nestedScrollEnabled={true}
+                contentContainerStyle={styles.monthDayScroll}
+              >
+                {Array.from({ length: 28 }, (_, idx) => idx + 1).map((day) => {
+                  const active = (value.monthDay ?? 1) === day;
+                  return (
+                    <Pressable
+                      key={day}
+                      onPress={() => onChange({ ...value, monthDay: day })}
+                      style={[
+                        styles.monthDayPill,
+                        active && styles.monthDayPillActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.monthDayText,
+                          active && styles.monthDayTextActive,
+                        ]}
+                      >
+                        {day}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          )}
+
+          {/* Time Picker Section */}
+          <View style={styles.subSection}>
+            <View style={styles.labelRow}>
+              <Text style={styles.sectionLabel}>Reminder Time</Text>
+              <Text style={styles.timeReadout}>
+                {formatTime12h(value.hour, value.minute)}
+              </Text>
+            </View>
+
+            {/* Quick Time Chips */}
+            <ScrollView
+              horizontal={true}
+              showsHorizontalScrollIndicator={false}
+              nestedScrollEnabled={true}
+              contentContainerStyle={styles.chipRow}
+            >
+              {TIME_PRESETS.map((preset) => {
+                const active =
+                  value.hour === preset.hour && value.minute === preset.minute;
+                return (
+                  <Pressable
+                    key={preset.label}
+                    onPress={() =>
+                      onChange({
+                        ...value,
+                        hour: preset.hour,
+                        minute: preset.minute,
+                      })
+                    }
+                    style={[
+                      styles.quickChip,
+                      active && styles.quickChipActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.quickChipText,
+                        active && styles.quickChipTextActive,
+                      ]}
+                    >
+                      {preset.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            {/* Interactive Hour / Minute / AM-PM Vertical Stepper */}
+            <View style={styles.timePickerBox}>
+              {/* Hour Column */}
+              <View style={styles.timeColumn}>
+                <Pressable
+                  onPress={() => stepHour(1)}
+                  hitSlop={4}
+                  style={styles.timeStepBtn}
+                >
+                  <Ionicons name="chevron-up" size={16} color={Theme.colors.text} />
+                </Pressable>
+                <Pressable
+                  onPress={() => setShowHourGrid((prev) => !prev)}
+                  style={[
+                    styles.timeValueBox,
+                    showHourGrid && styles.timeValueBoxActive,
+                  ]}
+                >
+                  <Text style={styles.timeValueText}>
+                    {String(hour12).padStart(2, '0')}
+                  </Text>
+                  <Text style={styles.timeUnitCaption}>HR</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => stepHour(-1)}
+                  hitSlop={4}
+                  style={styles.timeStepBtn}
+                >
+                  <Ionicons name="chevron-down" size={16} color={Theme.colors.text} />
+                </Pressable>
+              </View>
+
+              <Text style={styles.timeColon}>:</Text>
+
+              {/* Minute Column */}
+              <View style={styles.timeColumn}>
+                <Pressable
+                  onPress={() => stepMinute(1)}
+                  hitSlop={4}
+                  style={styles.timeStepBtn}
+                >
+                  <Ionicons name="chevron-up" size={16} color={Theme.colors.text} />
+                </Pressable>
+                <View style={styles.timeValueBox}>
+                  <Text style={styles.timeValueText}>
+                    {String(value.minute).padStart(2, '0')}
+                  </Text>
+                  <Text style={styles.timeUnitCaption}>MIN</Text>
+                </View>
+                <Pressable
+                  onPress={() => stepMinute(-1)}
+                  hitSlop={4}
+                  style={styles.timeStepBtn}
+                >
+                  <Ionicons name="chevron-down" size={16} color={Theme.colors.text} />
+                </Pressable>
+              </View>
+
+              {/* AM / PM */}
+              <View style={styles.periodToggle}>
+                {(['AM', 'PM'] as const).map((p) => {
+                  const active = period === p;
+                  return (
+                    <Pressable
+                      key={p}
+                      onPress={() => setHour12(hour12, p)}
+                      style={[
+                        styles.periodBtn,
+                        active && styles.periodBtnActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.periodBtnText,
+                          active && styles.periodBtnTextActive,
+                        ]}
+                      >
+                        {p}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Optional Quick Hour Grid (2 rows x 6 columns) */}
+            {showHourGrid && (
+              <View style={styles.hourGrid}>
+                {[HOURS_12.slice(0, 6), HOURS_12.slice(6, 12)].map(
+                  (row, rowIdx) => (
+                    <View key={rowIdx} style={styles.hourGridRow}>
+                      {row.map((h) => {
+                        const active = hour12 === h;
+                        return (
+                          <Pressable
+                            key={h}
+                            onPress={() => {
+                              setHour12(h, period);
+                              setShowHourGrid(false);
+                            }}
+                            style={[
+                              styles.hourGridCell,
+                              active && styles.hourGridCellActive,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.hourGridText,
+                                active && styles.hourGridTextActive,
+                              ]}
+                            >
+                              {h}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ),
+                )}
+              </View>
+            )}
+
+            {/* Quick Minute Snaps */}
+            <View style={styles.minuteSnapRow}>
+              <Text style={styles.minuteSnapLabel}>Min:</Text>
+              <View style={styles.minuteSnapGroup}>
+                {MINUTE_PRESETS.map((m) => {
+                  const active = value.minute === m;
+                  return (
+                    <Pressable
+                      key={m}
+                      onPress={() => onChange({ ...value, minute: m })}
+                      style={[
+                        styles.minuteSnapPill,
+                        active && styles.minuteSnapPillActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.minuteSnapText,
+                          active && styles.minuteSnapTextActive,
+                        ]}
+                      >
+                        :{String(m).padStart(2, '0')}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          </View>
+
+          {/* Optional Custom Reminder Note */}
+          <View style={styles.subSection}>
+            <Text style={styles.sectionLabel}>
+              Notification Note (Optional)
+            </Text>
+            <TextInput
+              style={styles.noteInput}
+              value={value.note ?? ''}
+              onChangeText={(text) => onChange({ ...value, note: text })}
+              placeholder="e.g. Stay consistent — just 20 mins today!"
+              placeholderTextColor={Theme.colors.textMuted}
+              maxLength={140}
+            />
+          </View>
+
+          {/* Status / Next Alert Preview */}
+          {isExpired ? (
+            <View style={styles.warningBanner}>
+              <Ionicons
+                name="time-outline"
+                size={16}
+                color={Theme.colors.warning}
+              />
+              <Text style={styles.warningText}>
+                This date & time has already passed.
+              </Text>
+              <Pressable
+                onPress={() => applyOnceRelativeMinutes(60)}
+                style={styles.fixTimeBtn}
+              >
+                <Text style={styles.fixTimeBtnText}>Set +1h</Text>
+              </Pressable>
+            </View>
+          ) : nextTriggerDate ? (
+            <View style={styles.previewBanner}>
+              <Ionicons
+                name="alarm-outline"
+                size={15}
+                color={Theme.colors.secondaryGlow}
+              />
+              <Text style={styles.previewText}>
+                Next alert:{' '}
+                <Text style={styles.previewTextBold}>
+                  {formatNextTriggerLabel()}
+                </Text>
+              </Text>
+            </View>
+          ) : null}
+
+          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+          {permissionDenied && (
+            <View style={styles.warningBanner}>
+              <Ionicons
+                name="notifications-off-outline"
+                size={16}
+                color={Theme.colors.warning}
+              />
+              <Text style={styles.warningText}>
+                Notification permission is disabled. Enable it in device
+                settings to receive alerts.
+              </Text>
+            </View>
+          )}
+
+          {Platform.OS === 'web' && (
+            <View style={styles.infoBanner}>
+              <Ionicons
+                name="information-circle-outline"
+                size={15}
+                color={Theme.colors.textSecondary}
+              />
+              <Text style={styles.infoText}>
+                Reminder settings are saved, and local push alerts trigger on
+                iOS & Android devices.
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
+
+      {/* Calendar Date Picker Modal for 'Once' reminders */}
+      <Modal
+        visible={showDateCalendar}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setShowDateCalendar(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setShowDateCalendar(false)}
+          />
+          <View style={styles.calendarModal}>
+            <View style={styles.calendarHeader}>
+              <Pressable
+                onPress={() =>
+                  setCalendarMonth(
+                    (prev) =>
+                      new Date(prev.getFullYear(), prev.getMonth() - 1, 1),
+                  )
+                }
+                style={styles.calendarNavBtn}
+              >
+                <Ionicons
+                  name="chevron-back"
+                  size={18}
+                  color={Theme.colors.text}
+                />
+              </Pressable>
+              <Text style={styles.calendarMonthTitle}>
+                {calendarMonth.toLocaleDateString(undefined, {
+                  month: 'long',
+                  year: 'numeric',
+                })}
+              </Text>
+              <Pressable
+                onPress={() =>
+                  setCalendarMonth(
+                    (prev) =>
+                      new Date(prev.getFullYear(), prev.getMonth() + 1, 1),
+                  )
+                }
+                style={styles.calendarNavBtn}
+              >
+                <Ionicons
+                  name="chevron-forward"
+                  size={18}
+                  color={Theme.colors.text}
+                />
+              </Pressable>
+            </View>
+
+            <View style={styles.calendarWeekHeader}>
+              {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d) => (
+                <Text key={d} style={styles.calendarWeekLabel}>
+                  {d}
+                </Text>
+              ))}
+            </View>
+
+            <View style={styles.calendarGrid}>
+              {calendarWeeks.map((week, weekIdx) => (
+                <View key={`week-${weekIdx}`} style={styles.calendarWeekRow}>
+                  {week.map((dateObj, dayIdx) => {
+                    if (!dateObj) {
+                      return (
+                        <View
+                          key={`empty-${weekIdx}-${dayIdx}`}
+                          style={styles.calendarCell}
+                        />
+                      );
+                    }
+                    const key = toLocalDateKey(dateObj);
+                    const isPastDay = key < todayKey;
+                    const isSelected = key === selectedDateKey;
+                    const isToday = key === todayKey;
+
+                    return (
+                      <Pressable
+                        key={key}
+                        disabled={isPastDay}
+                        onPress={() => {
+                          onChange({ ...value, dateKey: key });
+                          setShowDateCalendar(false);
+                        }}
+                        style={[
+                          styles.calendarCell,
+                          isToday && !isSelected && styles.calendarCellToday,
+                          isSelected && styles.calendarCellSelected,
+                          isPastDay && styles.calendarCellDisabled,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.calendarCellText,
+                            isSelected && styles.calendarCellTextSelected,
+                            isPastDay && styles.calendarCellTextDisabled,
+                          ]}
+                        >
+                          {dateObj.getDate()}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ))}
+            </View>
+
+            <Pressable
+              onPress={() => setShowDateCalendar(false)}
+              style={styles.calendarCloseBtn}
+            >
+              <Text style={styles.calendarCloseText}>Done</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  wrapper: {
+    marginTop: 14,
+  },
+  toggleCard: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: 'rgba(9, 13, 22, 0.3)',
+    borderRadius: Theme.radius.md,
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    padding: 14,
+  },
+  toggleCardActive: {
+    borderColor: `${Theme.colors.secondary}66`,
+    backgroundColor: 'rgba(6, 182, 212, 0.06)',
+  },
+  toggleCardError: {
+    borderColor: Theme.colors.danger,
+  },
+  toggleLeft: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingRight: 10,
+  },
+  bellBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: Theme.radius.round,
+    backgroundColor: 'rgba(30, 41, 75, 0.5)',
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bellBadgeActive: {
+    backgroundColor: `${Theme.colors.secondary}20`,
+    borderColor: Theme.colors.secondary,
+  },
+  toggleTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  toggleTitle: {
+    fontSize: Theme.fonts.size.md,
+    fontWeight: Theme.fonts.weight.bold,
+    color: Theme.colors.text,
+  },
+  toggleSubtitle: {
+    fontSize: 11,
+    color: Theme.colors.textSecondary,
+    marginTop: 2,
+  },
+  toggleSubtitleActive: {
+    color: Theme.colors.secondaryGlow,
+    fontWeight: Theme.fonts.weight.medium,
+  },
+  switchBase: {
+    width: 48,
+    height: 26,
+    borderRadius: Theme.radius.round,
+    backgroundColor: 'rgba(30, 41, 75, 0.6)',
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    padding: 2,
+    justifyContent: 'center',
+  },
+  switchBaseActive: {
+    backgroundColor: Theme.colors.secondary,
+    borderColor: Theme.colors.secondaryGlow,
+  },
+  switchThumb: {
+    width: 20,
+    height: 20,
+    borderRadius: Theme.radius.round,
+    backgroundColor: Theme.colors.textSecondary,
+  },
+  switchThumbActive: {
+    backgroundColor: '#000',
+    transform: [{ translateX: 22 }],
+  },
+  configCard: {
+    marginTop: 10,
+    backgroundColor: 'rgba(9, 13, 22, 0.45)',
+    borderRadius: Theme.radius.md,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderGlow,
+    padding: 14,
+  },
+  sectionLabel: {
+    fontSize: 12,
+    fontWeight: Theme.fonts.weight.semibold,
+    color: Theme.colors.textSecondary,
+    marginBottom: 8,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  helperCaption: {
+    fontSize: 10,
+    color: Theme.colors.textMuted,
+    marginBottom: 8,
+  },
+  frequencyGrid: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  frequencyPill: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: Theme.radius.sm,
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    backgroundColor: 'rgba(19, 27, 46, 0.5)',
+    alignItems: 'center',
+  },
+  frequencyPillActive: {
+    backgroundColor: Theme.colors.secondary,
+    borderColor: Theme.colors.secondaryGlow,
+  },
+  frequencyLabel: {
+    fontSize: 12,
+    fontWeight: Theme.fonts.weight.semibold,
+    color: Theme.colors.textSecondary,
+  },
+  frequencyLabelActive: {
+    color: '#000',
+    fontWeight: Theme.fonts.weight.bold,
+  },
+  subSection: {
+    marginTop: 14,
+  },
+  chipRow: {
+    gap: 8,
+    paddingVertical: 2,
+  },
+  quickChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: Theme.radius.round,
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    backgroundColor: 'rgba(19, 27, 46, 0.7)',
+  },
+  quickChipActive: {
+    borderColor: Theme.colors.secondary,
+    backgroundColor: `${Theme.colors.secondary}22`,
+  },
+  quickChipText: {
+    fontSize: 11,
+    color: Theme.colors.textSecondary,
+    fontWeight: Theme.fonts.weight.semibold,
+  },
+  quickChipTextActive: {
+    color: Theme.colors.secondaryGlow,
+  },
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  stepperBtn: {
+    width: 38,
+    height: 40,
+    borderRadius: Theme.radius.sm,
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    backgroundColor: 'rgba(19, 27, 46, 0.7)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperBtnDisabled: {
+    opacity: 0.4,
+  },
+  dateDisplayBtn: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: Theme.radius.sm,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderGlow,
+    backgroundColor: 'rgba(19, 27, 46, 0.8)',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  dateDisplayText: {
+    flexShrink: 1,
+    fontSize: Theme.fonts.size.sm,
+    color: Theme.colors.text,
+    fontWeight: Theme.fonts.weight.semibold,
+  },
+  weekdayRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 5,
+  },
+  weekdayCircle: {
+    flex: 1,
+    height: 36,
+    borderRadius: Theme.radius.sm,
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    backgroundColor: 'rgba(19, 27, 46, 0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  weekdayCircleActive: {
+    borderColor: Theme.colors.secondaryGlow,
+    backgroundColor: `${Theme.colors.secondary}26`,
+  },
+  weekdayLabel: {
+    fontSize: 11,
+    fontWeight: Theme.fonts.weight.bold,
+    color: Theme.colors.textSecondary,
+  },
+  weekdayLabelActive: {
+    color: Theme.colors.secondaryGlow,
+  },
+  monthlyQuickRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 8,
+  },
+  monthDayScroll: {
+    gap: 6,
+    paddingVertical: 2,
+  },
+  monthDayPill: {
+    width: 34,
+    height: 34,
+    borderRadius: Theme.radius.sm,
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    backgroundColor: 'rgba(19, 27, 46, 0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monthDayPillActive: {
+    borderColor: Theme.colors.secondaryGlow,
+    backgroundColor: Theme.colors.secondary,
+  },
+  monthDayText: {
+    fontSize: 12,
+    fontWeight: Theme.fonts.weight.semibold,
+    color: Theme.colors.textSecondary,
+  },
+  monthDayTextActive: {
+    color: '#000',
+    fontWeight: Theme.fonts.weight.bold,
+  },
+  timeReadout: {
+    fontSize: Theme.fonts.size.sm,
+    fontWeight: Theme.fonts.weight.bold,
+    color: Theme.colors.secondaryGlow,
+    marginBottom: 8,
+  },
+  timePickerBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(19, 27, 46, 0.75)',
+    borderRadius: Theme.radius.md,
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginTop: 10,
+    gap: 10,
+  },
+  timeColumn: {
+    alignItems: 'center',
+    gap: 6,
+  },
+  timeStepBtn: {
+    width: 48,
+    height: 28,
+    borderRadius: Theme.radius.sm,
+    backgroundColor: 'rgba(9, 13, 22, 0.75)',
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  timeValueBox: {
+    width: 56,
+    paddingVertical: 6,
+    borderRadius: Theme.radius.sm,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderGlow,
+    backgroundColor: 'rgba(9, 13, 22, 0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  timeValueBoxActive: {
+    borderColor: Theme.colors.secondaryGlow,
+    backgroundColor: `${Theme.colors.secondary}18`,
+  },
+  timeValueText: {
+    fontSize: Theme.fonts.size.xl,
+    fontWeight: Theme.fonts.weight.bold,
+    color: Theme.colors.text,
+  },
+  timeUnitCaption: {
+    fontSize: 8,
+    color: Theme.colors.textMuted,
+    fontWeight: Theme.fonts.weight.bold,
+    letterSpacing: 0.5,
+  },
+  timeColon: {
+    fontSize: Theme.fonts.size.xl,
+    fontWeight: Theme.fonts.weight.bold,
+    color: Theme.colors.textSecondary,
+    marginHorizontal: 2,
+  },
+  periodToggle: {
+    flexDirection: 'column',
+    gap: 6,
+    marginLeft: 4,
+  },
+  periodBtn: {
+    minWidth: 48,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: Theme.radius.sm,
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    backgroundColor: 'rgba(9, 13, 22, 0.65)',
+    alignItems: 'center',
+  },
+  periodBtnActive: {
+    backgroundColor: Theme.colors.primary,
+    borderColor: Theme.colors.primaryGlow,
+  },
+  periodBtnText: {
+    fontSize: 11,
+    fontWeight: Theme.fonts.weight.bold,
+    color: Theme.colors.textSecondary,
+  },
+  periodBtnTextActive: {
+    color: '#fff',
+  },
+  hourGrid: {
+    gap: 6,
+    marginTop: 8,
+    padding: 8,
+    borderRadius: Theme.radius.sm,
+    backgroundColor: 'rgba(9, 13, 22, 0.6)',
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+  },
+  hourGridRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  hourGridCell: {
+    flex: 1,
+    paddingVertical: 7,
+    borderRadius: Theme.radius.sm,
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    alignItems: 'center',
+  },
+  hourGridCellActive: {
+    backgroundColor: Theme.colors.secondary,
+    borderColor: Theme.colors.secondaryGlow,
+  },
+  hourGridText: {
+    fontSize: 12,
+    fontWeight: Theme.fonts.weight.semibold,
+    color: Theme.colors.textSecondary,
+  },
+  hourGridTextActive: {
+    color: '#000',
+    fontWeight: Theme.fonts.weight.bold,
+  },
+  minuteSnapRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+  },
+  minuteSnapLabel: {
+    fontSize: 11,
+    color: Theme.colors.textMuted,
+    fontWeight: Theme.fonts.weight.medium,
+  },
+  minuteSnapGroup: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 6,
+  },
+  minuteSnapPill: {
+    flex: 1,
+    paddingVertical: 6,
+    borderRadius: Theme.radius.sm,
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    backgroundColor: 'rgba(19, 27, 46, 0.5)',
+    alignItems: 'center',
+  },
+  minuteSnapPillActive: {
+    borderColor: Theme.colors.secondary,
+    backgroundColor: `${Theme.colors.secondary}20`,
+  },
+  minuteSnapText: {
+    fontSize: 11,
+    color: Theme.colors.textSecondary,
+    fontWeight: Theme.fonts.weight.semibold,
+  },
+  minuteSnapTextActive: {
+    color: Theme.colors.secondaryGlow,
+  },
+  noteInput: {
+    backgroundColor: 'rgba(9, 13, 22, 0.65)',
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    borderRadius: Theme.radius.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: Theme.colors.text,
+    fontSize: Theme.fonts.size.sm,
+  },
+  previewBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    borderRadius: Theme.radius.sm,
+    backgroundColor: `${Theme.colors.secondary}14`,
+    borderWidth: 1,
+    borderColor: `${Theme.colors.secondary}40`,
+  },
+  previewText: {
+    flex: 1,
+    fontSize: 12,
+    color: Theme.colors.textSecondary,
+  },
+  previewTextBold: {
+    color: Theme.colors.secondaryGlow,
+    fontWeight: Theme.fonts.weight.bold,
+  },
+  warningBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    borderRadius: Theme.radius.sm,
+    backgroundColor: `${Theme.colors.warning}15`,
+    borderWidth: 1,
+    borderColor: `${Theme.colors.warning}45`,
+  },
+  warningText: {
+    flex: 1,
+    fontSize: 11,
+    color: Theme.colors.warning,
+    lineHeight: 16,
+  },
+  fixTimeBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: Theme.radius.sm,
+    backgroundColor: Theme.colors.warning,
+  },
+  fixTimeBtnText: {
+    fontSize: 11,
+    fontWeight: Theme.fonts.weight.bold,
+    color: '#000',
+  },
+  infoBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: Theme.radius.sm,
+    backgroundColor: 'rgba(148, 163, 184, 0.08)',
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+  },
+  infoText: {
+    flex: 1,
+    fontSize: 11,
+    color: Theme.colors.textSecondary,
+    lineHeight: 15,
+  },
+  errorText: {
+    color: Theme.colors.danger,
+    fontSize: Theme.fonts.size.xs,
+    marginTop: 8,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(5, 7, 12, 0.8)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  calendarModal: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: Theme.colors.card,
+    borderRadius: Theme.radius.lg,
+    borderWidth: 1,
+    borderColor: Theme.colors.borderGlow,
+    padding: 16,
+  },
+  calendarHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  calendarNavBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: Theme.radius.sm,
+    borderWidth: 1,
+    borderColor: Theme.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calendarMonthTitle: {
+    fontSize: Theme.fonts.size.md,
+    fontWeight: Theme.fonts.weight.bold,
+    color: Theme.colors.text,
+  },
+  calendarWeekHeader: {
+    flexDirection: 'row',
+    marginBottom: 8,
+  },
+  calendarWeekLabel: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 11,
+    fontWeight: Theme.fonts.weight.bold,
+    color: Theme.colors.textMuted,
+  },
+  calendarGrid: {
+    gap: 4,
+  },
+  calendarWeekRow: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  calendarCell: {
+    flex: 1,
+    aspectRatio: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Theme.radius.sm,
+  },
+  calendarCellToday: {
+    borderWidth: 1,
+    borderColor: Theme.colors.secondary,
+  },
+  calendarCellSelected: {
+    backgroundColor: Theme.colors.secondary,
+  },
+  calendarCellDisabled: {
+    opacity: 0.3,
+  },
+  calendarCellText: {
+    fontSize: Theme.fonts.size.sm,
+    color: Theme.colors.text,
+    fontWeight: Theme.fonts.weight.medium,
+  },
+  calendarCellTextSelected: {
+    color: '#000',
+    fontWeight: Theme.fonts.weight.bold,
+  },
+  calendarCellTextDisabled: {
+    color: Theme.colors.textMuted,
+  },
+  calendarCloseBtn: {
+    marginTop: 14,
+    backgroundColor: Theme.colors.secondary,
+    borderRadius: Theme.radius.md,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  calendarCloseText: {
+    color: '#000',
+    fontWeight: Theme.fonts.weight.bold,
+    fontSize: Theme.fonts.size.sm,
+  },
+});

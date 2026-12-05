@@ -5,6 +5,13 @@ import {
   isEmojiIcon,
   normalizeHexColor,
 } from '../utils/categoryAppearance';
+import { GoalReminder } from '../types/reminder';
+import {
+  cancelGoalNotificationsAsync,
+  scheduleGoalNotificationsAsync,
+  ScheduleGoalResult,
+  setupNotificationChannelAsync,
+} from '../utils/reminderNotifications';
 
 export interface Category {
   id: string;
@@ -26,6 +33,12 @@ export interface Goal {
   isRecurring: boolean;
   hasRecurringHistory?: boolean;
   completedDates: string[]; // ISO timestamps of completions
+  reminder?: GoalReminder;
+}
+
+export interface GoalMutationResult {
+  goal: Goal;
+  notificationStatus?: ScheduleGoalResult;
 }
 
 interface GoalContextType {
@@ -34,8 +47,23 @@ interface GoalContextType {
   currentStreak: number;
   longestStreak: number;
   loading: boolean;
-  addGoal: (title: string, description: string, priority: Goal['priority'], categoryId: string, isRecurring: boolean) => Promise<void>;
-  editGoal: (id: string, title: string, description: string, priority: Goal['priority'], categoryId: string, isRecurring: boolean) => Promise<void>;
+  addGoal: (
+    title: string,
+    description: string,
+    priority: Goal['priority'],
+    categoryId: string,
+    isRecurring: boolean,
+    reminder?: GoalReminder,
+  ) => Promise<GoalMutationResult>;
+  editGoal: (
+    id: string,
+    title: string,
+    description: string,
+    priority: Goal['priority'],
+    categoryId: string,
+    isRecurring: boolean,
+    reminder?: GoalReminder,
+  ) => Promise<GoalMutationResult | undefined>;
   deleteGoal: (id: string) => Promise<void>;
   toggleComplete: (id: string) => Promise<void>;
   logRecurringCompletion: (id: string, timestamp?: string) => Promise<void>;
@@ -81,6 +109,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     const loadData = async () => {
       try {
+        setupNotificationChannelAsync().catch(() => {});
         const storedGoals = await AsyncStorage.getItem(GOALS_STORAGE_KEY);
         const storedCategories = await AsyncStorage.getItem(CATEGORIES_STORAGE_KEY);
         const storedLongest = await AsyncStorage.getItem(STREAK_STORAGE_KEY);
@@ -184,14 +213,28 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     calculateStreak(newGoals, longestStreak);
   };
 
+  const getCategoryLabel = (categoryId: string) =>
+    categories.find(c => c.id === categoryId)?.label ?? 'Personal';
+
+  const sanitizeReminder = (reminder?: GoalReminder): GoalReminder | undefined => {
+    if (!reminder || !reminder.enabled) return undefined;
+    return {
+      ...reminder,
+      enabled: true,
+      note: reminder.note?.trim() || undefined,
+      notificationIds: reminder.notificationIds ?? [],
+    };
+  };
+
   const addGoal = async (
     title: string,
     description: string,
     priority: Goal['priority'],
     categoryId: string,
-    isRecurring: boolean
-  ) => {
-    const newGoal: Goal = {
+    isRecurring: boolean,
+    reminder?: GoalReminder,
+  ): Promise<GoalMutationResult> => {
+    const baseGoal: Goal = {
       id: Math.random().toString(36).substring(2, 9),
       title: title.trim(),
       description: description.trim(),
@@ -201,11 +244,30 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       createdAt: new Date().toISOString(),
       isRecurring,
       hasRecurringHistory: isRecurring,
-      completedDates: []
+      completedDates: [],
+      reminder: sanitizeReminder(reminder),
     };
 
-    const updatedGoals = [...goals, newGoal];
+    let notificationStatus: ScheduleGoalResult | undefined;
+    let finalGoal = baseGoal;
+
+    if (baseGoal.reminder?.enabled) {
+      notificationStatus = await scheduleGoalNotificationsAsync(
+        baseGoal,
+        getCategoryLabel(categoryId),
+      );
+      finalGoal = {
+        ...baseGoal,
+        reminder: {
+          ...baseGoal.reminder,
+          notificationIds: notificationStatus.notificationIds,
+        },
+      };
+    }
+
+    const updatedGoals = [...goals, finalGoal];
     await updateGoalsState(updatedGoals);
+    return { goal: finalGoal, notificationStatus };
   };
 
   const editGoal = async (
@@ -214,59 +276,86 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     description: string,
     priority: Goal['priority'],
     categoryId: string,
-    isRecurring: boolean
-  ) => {
-    const updatedGoals = goals.map(goal => {
-      if (goal.id === id) {
-        const wasRecurring = goal.isRecurring;
-        let completedDates = goal.completedDates || [];
-        const hasRecurringHistory = Boolean(
-          goal.hasRecurringHistory ||
-            wasRecurring ||
-            isRecurring ||
-            completedDates.length > 1
-        );
+    isRecurring: boolean,
+    reminder?: GoalReminder,
+  ): Promise<GoalMutationResult | undefined> => {
+    const existingGoal = goals.find(goal => goal.id === id);
+    if (!existingGoal) return undefined;
 
-        if (!wasRecurring && isRecurring) {
-          // Converted standard to recurring: preserve existing completion timestamps
-          completedDates =
-            goal.completed && completedDates.length === 0
-              ? [new Date().toISOString()]
-              : completedDates;
-        }
-        // When converting recurring -> standard, preserve full completedDates history
+    await cancelGoalNotificationsAsync(existingGoal.reminder?.notificationIds);
 
-        const todayStr = getLocalDateString();
-        const doneToday = isRecurring 
-          ? completedDates.some(d => getLocalDateString(d) === todayStr)
-          : goal.completed;
+    const wasRecurring = existingGoal.isRecurring;
+    let completedDates = existingGoal.completedDates || [];
+    const hasRecurringHistory = Boolean(
+      existingGoal.hasRecurringHistory ||
+        wasRecurring ||
+        isRecurring ||
+        completedDates.length > 1,
+    );
 
-        return {
-          ...goal,
-          title: title.trim(),
-          description: description.trim(),
-          priority,
-          category: categoryId,
-          isRecurring,
-          hasRecurringHistory,
-          completedDates,
-          completed: doneToday
-        };
-      }
-      return goal;
-    });
-    
+    if (!wasRecurring && isRecurring) {
+      // Converted standard to recurring: preserve existing completion timestamps
+      completedDates =
+        existingGoal.completed && completedDates.length === 0
+          ? [new Date().toISOString()]
+          : completedDates;
+    }
+
+    const todayStr = getLocalDateString();
+    const doneToday = isRecurring
+      ? completedDates.some(d => getLocalDateString(d) === todayStr)
+      : existingGoal.completed;
+
+    const cleanReminder = sanitizeReminder(reminder);
+    let updatedGoal: Goal = {
+      ...existingGoal,
+      title: title.trim(),
+      description: description.trim(),
+      priority,
+      category: categoryId,
+      isRecurring,
+      hasRecurringHistory,
+      completedDates,
+      completed: doneToday,
+      reminder: cleanReminder,
+    };
+
+    let notificationStatus: ScheduleGoalResult | undefined;
+    if (updatedGoal.reminder?.enabled) {
+      notificationStatus = await scheduleGoalNotificationsAsync(
+        updatedGoal,
+        getCategoryLabel(categoryId),
+      );
+      updatedGoal = {
+        ...updatedGoal,
+        reminder: {
+          ...updatedGoal.reminder,
+          notificationIds: notificationStatus.notificationIds,
+        },
+      };
+    }
+
+    const updatedGoals = goals.map(goal => (goal.id === id ? updatedGoal : goal));
     await updateGoalsState(updatedGoals);
+    return { goal: updatedGoal, notificationStatus };
   };
 
   const deleteGoal = async (id: string) => {
+    const target = goals.find(goal => goal.id === id);
+    if (target?.reminder?.notificationIds?.length) {
+      await cancelGoalNotificationsAsync(target.reminder.notificationIds);
+    }
     const updatedGoals = goals.filter(goal => goal.id !== id);
     await updateGoalsState(updatedGoals);
   };
 
   const toggleComplete = async (id: string) => {
     const todayStr = getLocalDateString();
-    
+    const targetGoal = goals.find(g => g.id === id);
+    if (!targetGoal) return;
+
+    let updatedTarget: Goal | null = null;
+
     const updatedGoals = goals.map(goal => {
       if (goal.id === id) {
         let completedDates = goal.completedDates || [];
@@ -294,14 +383,53 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
           completedDates = nextCompleted ? [new Date().toISOString()] : [];
         }
 
-        return {
+        updatedTarget = {
           ...goal,
           completed: nextCompleted,
-          completedDates
+          completedDates,
         };
+        return updatedTarget;
       }
       return goal;
     });
+
+    // For one-time goals, cancel pending notifications when completed and reschedule if reopened
+    if (updatedTarget && !(updatedTarget as Goal).isRecurring) {
+      const resolvedGoal = updatedTarget as Goal;
+      if (resolvedGoal.completed && resolvedGoal.reminder?.notificationIds?.length) {
+        await cancelGoalNotificationsAsync(resolvedGoal.reminder.notificationIds);
+        const clearedGoal: Goal = {
+          ...resolvedGoal,
+          reminder: {
+            ...resolvedGoal.reminder,
+            notificationIds: [],
+          },
+        };
+        await updateGoalsState(
+          updatedGoals.map(g => (g.id === id ? clearedGoal : g)),
+        );
+        return;
+      }
+
+      if (!resolvedGoal.completed && resolvedGoal.reminder?.enabled) {
+        await cancelGoalNotificationsAsync(resolvedGoal.reminder.notificationIds);
+        const result = await scheduleGoalNotificationsAsync(
+          resolvedGoal,
+          getCategoryLabel(resolvedGoal.category),
+        );
+        const rescheduledGoal: Goal = {
+          ...resolvedGoal,
+          reminder: {
+            ...resolvedGoal.reminder,
+            notificationIds: result.notificationIds,
+          },
+        };
+        await updateGoalsState(
+          updatedGoals.map(g => (g.id === id ? rescheduledGoal : g)),
+        );
+        return;
+      }
+    }
 
     await updateGoalsState(updatedGoals);
   };
