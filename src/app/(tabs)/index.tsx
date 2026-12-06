@@ -13,7 +13,10 @@ import { useGoals } from '../../context/GoalContext';
 import { useTheme } from '../../context/ThemeContext';
 import { CircularProgress } from '../../components/CircularProgress';
 import { collectCompletedDateKeys, toLocalDateKey } from '../../utils/dateUtils';
-import { formatReminderCompact } from '../../utils/reminderFormatting';
+import {
+  formatRemindersBadgeSummary,
+  normalizeGoalReminders,
+} from '../../utils/reminderFormatting';
 import {
   computeGoalRepeatStats,
   formatRepeatCompact,
@@ -266,23 +269,27 @@ export default function DashboardScreen() {
                         {goal.description}
                       </Text>
                     ) : null}
-                    {goal.reminder?.enabled ? (
-                      <View style={styles.focusReminderRow}>
-                        <Ionicons
-                          name="notifications-outline"
-                          size={11}
-                          color={theme.colors.primaryGlow}
-                        />
-                        <Text style={styles.focusReminderText} numberOfLines={1}>
-                          {formatReminderCompact(
-                            goal.reminder,
-                            new Date(),
-                            repeatStatsByGoalId.get(goal.id)?.config,
-                            weekendDays,
-                          )}
-                        </Text>
-                      </View>
-                    ) : null}
+                    {(() => {
+                      const goalReminders = normalizeGoalReminders(goal);
+                      if (goalReminders.length === 0) return null;
+                      return (
+                        <View style={styles.focusReminderRow}>
+                          <Ionicons
+                            name="notifications-outline"
+                            size={11}
+                            color={theme.colors.primaryGlow}
+                          />
+                          <Text style={styles.focusReminderText} numberOfLines={1}>
+                            {formatRemindersBadgeSummary(
+                              goalReminders,
+                              new Date(),
+                              repeatStatsByGoalId.get(goal.id)?.config,
+                              weekendDays,
+                            )}
+                          </Text>
+                        </View>
+                      );
+                    })()}
                   </View>
                 </Pressable>
                 

@@ -36,7 +36,10 @@ import {
 } from '../../utils/dataBackup';
 import {
   ensureNotificationPermissionsAsync,
+  ExactAlarmStatus,
+  getExactAlarmPermissionStatusAsync,
   getNotificationPermissionStatusAsync,
+  openExactAlarmSettingsAsync,
   PermissionCheckResult,
 } from '../../utils/reminderNotifications';
 import { getWeekdayDaysFromWeekends } from '../../utils/repeatSchedule';
@@ -79,6 +82,8 @@ export default function SettingsScreen() {
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [notificationPermission, setNotificationPermission] =
     useState<PermissionCheckResult | null>(null);
+  const [exactAlarmStatus, setExactAlarmStatus] =
+    useState<ExactAlarmStatus | null>(null);
   const [requestingPermission, setRequestingPermission] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
   const [importModalVisible, setImportModalVisible] = useState(false);
@@ -90,8 +95,12 @@ export default function SettingsScreen() {
   const [importingData, setImportingData] = useState(false);
 
   const refreshPermissions = useCallback(async () => {
-    const status = await getNotificationPermissionStatusAsync();
+    const [status, exact] = await Promise.all([
+      getNotificationPermissionStatusAsync(),
+      getExactAlarmPermissionStatusAsync(),
+    ]);
     setNotificationPermission(status);
+    setExactAlarmStatus(exact);
   }, []);
 
   useFocusEffect(
@@ -156,6 +165,13 @@ export default function SettingsScreen() {
     notificationPermission !== null &&
     !notificationPermission.granted &&
     !notificationPermission.unsupportedWeb;
+  const showMissingExactAlarmPermission =
+    exactAlarmStatus !== null &&
+    exactAlarmStatus.supported &&
+    exactAlarmStatus.nativeModuleAvailable &&
+    !exactAlarmStatus.granted;
+  const showPermissionsSection =
+    showMissingNotificationPermission || showMissingExactAlarmPermission;
 
   const customCategories = useMemo(
     () => categories.filter(c => c.isCustom),
@@ -462,49 +478,86 @@ export default function SettingsScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}>
         {/* Missing Permissions Section */}
-        {showMissingNotificationPermission && (
+        {showPermissionsSection && (
           <View style={styles.permissionsSection}>
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleWrap}>
                 <Text style={styles.sectionTitle}>Permissions Needed</Text>
                 <Text style={styles.sectionSubtitle}>
-                  Enable these permissions for full app functionality
+                  Enable these permissions for reliable reminder delivery
                 </Text>
               </View>
             </View>
 
             <View style={[styles.card, styles.permissionCard]}>
-              <View style={styles.permissionRow}>
-                <View style={styles.categoryLeft}>
-                  <View style={styles.permissionIconWrap}>
-                    <Ionicons
-                      name='notifications-off-outline'
-                      size={18}
-                      color={theme.colors.warning}
-                    />
-                  </View>
-                  <View style={styles.categoryMeta}>
-                    <Text style={styles.categoryLabel}>Notifications</Text>
-                    <Text style={styles.categoryCount}>
-                      Required for scheduled goal and habit reminders
-                    </Text>
-                  </View>
-                </View>
-
-                <Pressable
-                  onPress={handleEnableNotifications}
-                  disabled={requestingPermission}
-                  style={({ pressed }) => [
-                    styles.permissionActionBtn,
-                    pressed && { opacity: 0.85 },
+              {showMissingNotificationPermission && (
+                <View
+                  style={[
+                    styles.permissionRow,
+                    showMissingExactAlarmPermission && styles.permissionRowDivider,
                   ]}>
-                  <Text style={styles.permissionActionText}>
-                    {notificationPermission?.canAskAgain
-                      ? 'Allow'
-                      : 'Open Settings'}
-                  </Text>
-                </Pressable>
-              </View>
+                  <View style={styles.categoryLeft}>
+                    <View style={styles.permissionIconWrap}>
+                      <Ionicons
+                        name='notifications-off-outline'
+                        size={18}
+                        color={theme.colors.warning}
+                      />
+                    </View>
+                    <View style={styles.categoryMeta}>
+                      <Text style={styles.categoryLabel}>Notifications</Text>
+                      <Text style={styles.categoryCount}>
+                        Required for scheduled goal and habit reminders
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Pressable
+                    onPress={handleEnableNotifications}
+                    disabled={requestingPermission}
+                    style={({ pressed }) => [
+                      styles.permissionActionBtn,
+                      pressed && { opacity: 0.85 },
+                    ]}>
+                    <Text style={styles.permissionActionText}>
+                      {notificationPermission?.canAskAgain
+                        ? 'Allow'
+                        : 'Open Settings'}
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+
+              {showMissingExactAlarmPermission && (
+                <View style={styles.permissionRow}>
+                  <View style={styles.categoryLeft}>
+                    <View style={styles.permissionIconWrap}>
+                      <Ionicons
+                        name='alarm-outline'
+                        size={18}
+                        color={theme.colors.warning}
+                      />
+                    </View>
+                    <View style={styles.categoryMeta}>
+                      <Text style={styles.categoryLabel}>
+                        Exact Reminder Timing
+                      </Text>
+                      <Text style={styles.categoryCount}>
+                        Allow Alarms & reminders so Android delivers on time
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Pressable
+                    onPress={() => openExactAlarmSettingsAsync()}
+                    style={({ pressed }) => [
+                      styles.permissionActionBtn,
+                      pressed && { opacity: 0.85 },
+                    ]}>
+                    <Text style={styles.permissionActionText}>Allow</Text>
+                  </Pressable>
+                </View>
+              )}
             </View>
           </View>
         )}
@@ -1203,6 +1256,10 @@ const createStyles = (theme: AppTheme, isDark: boolean) =>
       justifyContent: 'space-between',
       paddingVertical: 14,
       gap: 10,
+    },
+    permissionRowDivider: {
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border,
     },
     permissionIconWrap: {
       width: 36,

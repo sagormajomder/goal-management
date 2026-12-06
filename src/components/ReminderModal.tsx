@@ -17,26 +17,36 @@ import { ReminderSelector } from './ReminderSelector';
 import { GoalReminder } from '../types/reminder';
 import type { RepeatConfig } from '../types/repeat';
 import { toLocalDateKey } from '../utils/dateUtils';
-import { isReminderExpired } from '../utils/reminderFormatting';
+import {
+  createReminderId,
+  isDuplicateReminder,
+  isReminderExpired,
+} from '../utils/reminderFormatting';
 import { ensureNotificationPermissionsAsync } from '../utils/reminderNotifications';
 
 interface ReminderModalProps {
   visible: boolean;
+  mode: 'add' | 'edit';
   onClose: () => void;
   value: GoalReminder;
+  existingReminders: GoalReminder[];
   onSave: (next: GoalReminder) => void;
+  onDelete?: () => void;
   isRecurring: boolean;
   repeatConfig?: RepeatConfig | null;
 }
 
 /**
- * Bottom-sheet modal for configuring goal reminders without cluttering the main goal form.
+ * Google Calendar-style bottom-sheet modal for adding or editing a distinct goal reminder.
  */
 export const ReminderModal: React.FC<ReminderModalProps> = ({
   visible,
+  mode,
   onClose,
   value,
+  existingReminders,
   onSave,
+  onDelete,
   isRecurring,
   repeatConfig,
 }) => {
@@ -50,12 +60,20 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
     if (!visible) return;
 
     const now = new Date();
-    let initial: GoalReminder = { ...value, enabled: true };
+    let initial: GoalReminder = {
+      ...value,
+      id: value.id || createReminderId(),
+      enabled: true,
+    };
 
-    if (!value.enabled) {
-      if (isRecurring && initial.frequency === 'once') {
+    if (mode === 'add') {
+      if (isRecurring && !initial.matchRepeatSchedule && initial.frequency === 'once') {
         initial = { ...initial, frequency: 'daily', matchRepeatSchedule: true };
-      } else if (initial.frequency === 'once' && isReminderExpired(initial, now)) {
+      } else if (
+        !initial.matchRepeatSchedule &&
+        initial.frequency === 'once' &&
+        isReminderExpired(initial, now)
+      ) {
         const inOneHour = new Date(now.getTime() + 60 * 60 * 1000);
         initial = {
           ...initial,
@@ -74,20 +92,35 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
     setDraft(initial);
     setDraftError('');
     ensureNotificationPermissionsAsync().catch(() => {});
-  }, [visible, value, isRecurring]);
+  }, [visible, mode, value, isRecurring]);
 
   const handleSave = () => {
-    if (!draft.matchRepeatSchedule && draft.frequency === 'once' && isReminderExpired(draft)) {
-      setDraftError('Please choose a future date and time for this one-time reminder.');
+    if (
+      !draft.matchRepeatSchedule &&
+      draft.frequency === 'once' &&
+      isReminderExpired(draft)
+    ) {
+      setDraftError(
+        'Please choose a future date and time for this one-time reminder.',
+      );
       return;
     }
+
+    const ignoreId = mode === 'edit' ? draft.id : undefined;
+    if (isDuplicateReminder(draft, existingReminders, ignoreId)) {
+      setDraftError(
+        'This reminder schedule already exists on this goal. Choose a different time, offset, or day.',
+      );
+      return;
+    }
+
     onSave({ ...draft, enabled: true });
     onClose();
   };
 
-  const handleTurnOff = () => {
-    if (value.enabled) {
-      onSave({ ...draft, enabled: false });
+  const handleSecondary = () => {
+    if (mode === 'edit' && onDelete) {
+      onDelete();
     }
     onClose();
   };
@@ -122,9 +155,11 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                 />
               </View>
               <View>
-                <Text style={styles.headerTitle}>Goal Reminder</Text>
+                <Text style={styles.headerTitle}>
+                  {mode === 'edit' ? 'Edit Reminder' : 'Add Reminder'}
+                </Text>
                 <Text style={styles.headerSubtitle}>
-                  Choose when to be notified
+                  Choose when to be reminded
                 </Text>
               </View>
             </View>
@@ -152,6 +187,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
               }}
               isRecurring={isRecurring}
               repeatConfig={repeatConfig}
+              existingReminders={existingReminders}
               error={draftError}
               hideMasterToggle={true}
             />
@@ -160,24 +196,28 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
           {/* Footer Actions */}
           <View style={styles.footer}>
             <Pressable
-              onPress={handleTurnOff}
+              onPress={handleSecondary}
               style={({ pressed }) => [
                 styles.turnOffButton,
                 pressed && { opacity: 0.8 },
               ]}
             >
               <Ionicons
-                name="notifications-off-outline"
+                name={mode === 'edit' ? 'trash-outline' : 'close-outline'}
                 size={16}
-                color={value.enabled ? theme.colors.danger : theme.colors.textSecondary}
+                color={
+                  mode === 'edit'
+                    ? theme.colors.danger
+                    : theme.colors.textSecondary
+                }
               />
               <Text
                 style={[
                   styles.turnOffText,
-                  value.enabled && { color: theme.colors.danger },
+                  mode === 'edit' && { color: theme.colors.danger },
                 ]}
               >
-                {value.enabled ? 'Turn Off' : 'Cancel'}
+                {mode === 'edit' ? 'Remove' : 'Cancel'}
               </Text>
             </Pressable>
 
@@ -189,7 +229,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
               ]}
             >
               <Ionicons name="checkmark" size={18} color={theme.colors.onPrimary} />
-              <Text style={styles.saveText}>Set Reminder</Text>
+              <Text style={styles.saveText}>Save Reminder</Text>
             </Pressable>
           </View>
         </View>

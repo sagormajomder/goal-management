@@ -20,11 +20,11 @@ export default function AddGoalScreen() {
           const message = permissionDenied
             ? `"${goalTitle}" was created, but notification permission is disabled. Enable notifications in device settings to receive reminders.`
             : reminderSummary
-              ? `"${goalTitle}" has been added with a reminder (${reminderSummary}).`
+              ? `"${goalTitle}" has been added with ${reminderSummary.includes('reminders') ? reminderSummary : `a reminder (${reminderSummary})`}.`
               : `"${goalTitle}" has been added to your goals.`;
 
           showNotification({
-            title: permissionDenied ? 'Goal Created (Alerts Off)' : 'Goal Created!',
+            title: permissionDenied ? 'Goal Created (Reminders Off)' : 'Goal Created!',
             message,
             variant: permissionDenied ? 'warning' : 'success',
             icon: permissionDenied ? 'notifications-off-outline' : 'rocket',

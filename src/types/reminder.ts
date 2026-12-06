@@ -1,18 +1,22 @@
 export type ReminderFrequency = 'once' | 'daily' | 'weekly' | 'monthly';
 
+export const MAX_REMINDERS_PER_GOAL = 10;
+
 /**
  * Weekday numbers match expo-notifications WeeklyTriggerInput:
  * 1 = Sunday, 2 = Monday, ..., 7 = Saturday
  */
 export interface GoalReminder {
+  id: string;
   enabled: boolean;
   frequency: ReminderFrequency;
   hour: number; // 0-23
   minute: number; // 0-59
   dateKey?: string; // YYYY-MM-DD local date for 'once'
   weekdays?: number[]; // 1..7 for 'weekly'
-  monthDay?: number; // 1..28 for 'monthly'
+  monthDay?: number; // 1..31 for 'monthly' (auto-adjusts to month end in shorter months)
   matchRepeatSchedule?: boolean; // When true on Repeat goals, fires on RepeatConfig dates
+  offsetDays?: number; // 0 = on scheduled day, 1 = 1 day before, 7 = 1 week before, etc.
   note?: string; // Optional custom reminder body text
   notificationIds?: string[]; // Active OS scheduled notification IDs
 }
@@ -41,5 +45,20 @@ export const REMINDER_FREQUENCIES: {
   { value: 'once', label: 'Once', description: 'Single date & time' },
   { value: 'daily', label: 'Daily', description: 'Every day' },
   { value: 'weekly', label: 'Weekly', description: 'Specific days' },
-  { value: 'monthly', label: 'Monthly', description: 'Monthly date' },
+  { value: 'monthly', label: 'Monthly', description: '1st–31st (auto-adjusts)' },
+];
+
+export interface ReminderOffsetPreset {
+  days: number;
+  label: string;
+  shortLabel: string;
+}
+
+export const REMINDER_OFFSET_PRESETS: ReminderOffsetPreset[] = [
+  { days: 0, label: 'On day', shortLabel: 'On day' },
+  { days: 1, label: '1 day before', shortLabel: '1d before' },
+  { days: 2, label: '2 days before', shortLabel: '2d before' },
+  { days: 3, label: '3 days before', shortLabel: '3d before' },
+  { days: 7, label: '1 week before', shortLabel: '1w before' },
+  { days: 14, label: '2 weeks before', shortLabel: '2w before' },
 ];

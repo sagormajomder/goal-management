@@ -32,6 +32,7 @@ import {
   formatTime12h,
   getNextReminderDate,
   isReminderExpired,
+  normalizeGoalReminders,
 } from '../../utils/reminderFormatting';
 import {
   computeGoalRepeatStats,
@@ -635,125 +636,149 @@ export default function GoalDetailsScreen() {
           );
         })()}
 
-        {/* Reminder Status Card */}
+        {/* Reminders Status Card */}
         {(() => {
-          const reminder = goal.reminder;
-          const isEnabled = Boolean(reminder?.enabled);
+          const reminders = normalizeGoalReminders(goal);
+          const hasAny = reminders.length > 0;
           const isPausedByCompletion = Boolean(
-            isEnabled && !goal.isRecurring && goal.completed,
+            hasAny && !goal.isRecurring && goal.completed,
           );
           const isPausedByRepeatEnd = Boolean(
-            isEnabled && goal.isRecurring && repeatStats?.hasEnded,
+            hasAny && goal.isRecurring && repeatStats?.hasEnded,
           );
-          const expired = Boolean(
-            isEnabled &&
-              !isPausedByCompletion &&
-              !isPausedByRepeatEnd &&
-              !reminder?.matchRepeatSchedule &&
-              isReminderExpired(reminder),
-          );
-          const nextDate =
-            isEnabled &&
-            !isPausedByCompletion &&
-            !isPausedByRepeatEnd &&
-            !expired
-              ? getNextReminderDate(reminder, now, {
-                  repeatConfig: repeatStats?.config,
-                  hasEnded: repeatStats?.hasEnded,
-                })
-              : null;
-
-          const nextText = nextDate
-            ? `${formatDateKeyLabel(toLocalDateKey(nextDate))} at ${formatTime12h(
-                nextDate.getHours(),
-                nextDate.getMinutes(),
-              )}`
-            : null;
 
           return (
             <>
-              <Text style={styles.sectionTitle}>Reminder</Text>
+              <View style={styles.remindersSectionHeader}>
+                <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>
+                  Reminders
+                </Text>
+                <Pressable
+                  onPress={() => router.push(`/goal/edit/${goal.id}` as any)}
+                  style={({ pressed }) => [
+                    styles.reminderEditBtn,
+                    pressed && { opacity: 0.75 },
+                  ]}>
+                  <Text style={styles.reminderEditBtnText}>
+                    {hasAny ? 'Manage' : 'Add'}
+                  </Text>
+                </Pressable>
+              </View>
+
               <View style={styles.reminderCard}>
-                <View style={styles.reminderTopRow}>
-                  <View style={styles.reminderLeft}>
-                    <View
-                      style={[
-                        styles.reminderIconWrap,
-                        isEnabled &&
-                        !expired &&
-                        !isPausedByCompletion &&
-                        !isPausedByRepeatEnd
-                          ? styles.reminderIconActive
-                          : styles.reminderIconInactive,
-                      ]}>
-                      <Ionicons
-                        name={
-                          isEnabled
-                            ? 'notifications-outline'
-                            : 'notifications-off-outline'
-                        }
-                        size={20}
-                        color={
-                          isEnabled &&
-                          !expired &&
-                          !isPausedByCompletion &&
-                          !isPausedByRepeatEnd
-                            ? theme.colors.primaryGlow
-                            : theme.colors.textMuted
-                        }
-                      />
-                    </View>
-                    <View style={styles.reminderTextCol}>
-                      <Text style={styles.reminderTitle}>
-                        {isEnabled
-                          ? formatReminderSummary(
-                              reminder,
-                              now,
-                              repeatStats?.config,
-                              weekendDays,
-                            )
-                          : 'No Reminder Set'}
-                      </Text>
-                      <Text style={styles.reminderSubtitle}>
-                        {!isEnabled
-                          ? 'Add a reminder to receive notifications for this goal.'
-                          : isPausedByCompletion
-                            ? 'Paused because this goal is completed.'
-                            : isPausedByRepeatEnd
-                              ? 'Paused because the repeat schedule has ended.'
-                              : expired
-                                ? 'This one-time reminder has already passed.'
-                                : nextText
-                                  ? `Next alert: ${nextText}`
-                                  : 'Scheduled'}
-                      </Text>
+                {!hasAny ? (
+                  <View style={styles.reminderTopRow}>
+                    <View style={styles.reminderLeft}>
+                      <View
+                        style={[
+                          styles.reminderIconWrap,
+                          styles.reminderIconInactive,
+                        ]}>
+                        <Ionicons
+                          name='notifications-off-outline'
+                          size={20}
+                          color={theme.colors.textMuted}
+                        />
+                      </View>
+                      <View style={styles.reminderTextCol}>
+                        <Text style={styles.reminderTitle}>No Reminders Set</Text>
+                        <Text style={styles.reminderSubtitle}>
+                          Add one or more reminders so you never miss this goal.
+                        </Text>
+                      </View>
                     </View>
                   </View>
+                ) : (
+                  reminders.map((rem, idx) => {
+                    const expired = Boolean(
+                      !isPausedByCompletion &&
+                        !isPausedByRepeatEnd &&
+                        !rem.matchRepeatSchedule &&
+                        isReminderExpired(rem, now),
+                    );
+                    const nextDate =
+                      !isPausedByCompletion && !isPausedByRepeatEnd && !expired
+                        ? getNextReminderDate(rem, now, {
+                            repeatConfig: repeatStats?.config,
+                            hasEnded: repeatStats?.hasEnded,
+                          })
+                        : null;
+                    const nextText = nextDate
+                      ? `${formatDateKeyLabel(toLocalDateKey(nextDate))} at ${formatTime12h(
+                          nextDate.getHours(),
+                          nextDate.getMinutes(),
+                        )}`
+                      : null;
+                    const isActive =
+                      !expired && !isPausedByCompletion && !isPausedByRepeatEnd;
 
-                  <Pressable
-                    onPress={() => router.push(`/goal/edit/${goal.id}` as any)}
-                    style={({ pressed }) => [
-                      styles.reminderEditBtn,
-                      pressed && { opacity: 0.75 },
-                    ]}>
-                    <Text style={styles.reminderEditBtnText}>
-                      {isEnabled ? 'Edit' : 'Add'}
-                    </Text>
-                  </Pressable>
-                </View>
+                    return (
+                      <View
+                        key={rem.id}
+                        style={[
+                          styles.reminderListEntry,
+                          idx === reminders.length - 1 &&
+                            styles.reminderListEntryLast,
+                        ]}>
+                        <View style={styles.reminderTopRow}>
+                          <View style={styles.reminderLeft}>
+                            <View
+                              style={[
+                                styles.reminderIconWrap,
+                                isActive
+                                  ? styles.reminderIconActive
+                                  : styles.reminderIconInactive,
+                              ]}>
+                              <Ionicons
+                                name='notifications-outline'
+                                size={18}
+                                color={
+                                  isActive
+                                    ? theme.colors.primaryGlow
+                                    : theme.colors.textMuted
+                                }
+                              />
+                            </View>
+                            <View style={styles.reminderTextCol}>
+                              <Text style={styles.reminderTitle}>
+                                {formatReminderSummary(
+                                  rem,
+                                  now,
+                                  repeatStats?.config,
+                                  weekendDays,
+                                )}
+                              </Text>
+                              <Text style={styles.reminderSubtitle}>
+                                {isPausedByCompletion
+                                  ? 'Paused because this goal is completed.'
+                                  : isPausedByRepeatEnd
+                                    ? 'Paused because the repeat schedule has ended.'
+                                    : expired
+                                      ? 'This one-time reminder has already passed.'
+                                      : nextText
+                                        ? `Next reminder: ${nextText}`
+                                        : 'Scheduled'}
+                              </Text>
+                            </View>
+                          </View>
+                        </View>
 
-                {isEnabled && reminder?.note ? (
-                  <View style={styles.reminderNoteBox}>
-                    <Ionicons
-                      name='chatbubble-ellipses-outline'
-                      size={13}
-                      color={theme.colors.textSecondary}
-                    />
-                    <Text style={styles.reminderNoteText}>
-                      {reminder.note}
-                    </Text>
-                  </View>
-                ) : null}
+                        {rem.note ? (
+                          <View style={styles.reminderNoteBox}>
+                            <Ionicons
+                              name='chatbubble-ellipses-outline'
+                              size={13}
+                              color={theme.colors.textSecondary}
+                            />
+                            <Text style={styles.reminderNoteText}>
+                              {rem.note}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                    );
+                  })
+                )}
               </View>
             </>
           );
@@ -1455,6 +1480,22 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     marginBottom: 24,
     gap: 12,
     ...theme.shadows.subtle,
+  },
+  remindersSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  reminderListEntry: {
+    gap: 10,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  reminderListEntryLast: {
+    paddingBottom: 0,
+    borderBottomWidth: 0,
   },
   reminderTopRow: {
     flexDirection: 'row',

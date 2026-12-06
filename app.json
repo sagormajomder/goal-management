@@ -51,7 +51,8 @@
         }
       ],
       "expo-sharing",
-      "./plugins/withAndroidSizeOptimization"
+      "./plugins/withAndroidSizeOptimization",
+      "./plugins/withReliableNotifications"
     ],
     "experiments": {
       "typedRoutes": true,

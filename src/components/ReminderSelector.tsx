@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AppState,
   Modal,
   Platform,
   Pressable,
@@ -17,6 +18,7 @@ import { useTheme } from '../context/ThemeContext';
 import {
   GoalReminder,
   REMINDER_FREQUENCIES,
+  REMINDER_OFFSET_PRESETS,
   ReminderFrequency,
   WEEKDAY_OPTIONS,
 } from '../types/reminder';
@@ -29,6 +31,7 @@ import {
 import {
   buildLocalDateTime,
   formatDateKeyLabel,
+  formatOffsetLabel,
   formatOrdinalDay,
   formatReminderSummary,
   formatTime12h,
@@ -36,13 +39,19 @@ import {
   isReminderExpired,
   shiftDateKey,
 } from '../utils/reminderFormatting';
-import { ensureNotificationPermissionsAsync } from '../utils/reminderNotifications';
+import {
+  ensureNotificationPermissionsAsync,
+  ExactAlarmStatus,
+  getExactAlarmPermissionStatusAsync,
+  openExactAlarmSettingsAsync,
+} from '../utils/reminderNotifications';
 
 interface ReminderSelectorProps {
   value: GoalReminder;
   onChange: (next: GoalReminder) => void;
   isRecurring: boolean;
   repeatConfig?: RepeatConfig | null;
+  existingReminders?: GoalReminder[];
   error?: string;
   hideMasterToggle?: boolean;
 }
@@ -56,13 +65,27 @@ const TIME_PRESETS: { label: string; hour: number; minute: number }[] = [
 
 const MINUTE_PRESETS = [0, 15, 30, 45];
 const HOURS_12 = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-const MONTHLY_QUICK_DAYS = [1, 10, 15, 28];
+const MONTHLY_QUICK_DAYS = [1, 15, 30, 31];
+const MONTH_GRID_ROWS: (number | null)[][] = [
+  [1, 2, 3, 4, 5, 6, 7],
+  [8, 9, 10, 11, 12, 13, 14],
+  [15, 16, 17, 18, 19, 20, 21],
+  [22, 23, 24, 25, 26, 27, 28],
+  [29, 30, 31, null, null, null, null],
+];
+const ONCE_RELATIVE_OFFSETS = [
+  { days: 1, label: '1 day before' },
+  { days: 2, label: '2 days before' },
+  { days: 3, label: '3 days before' },
+  { days: 7, label: '1 week before' },
+];
 
 export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
   value,
   onChange,
   isRecurring,
   repeatConfig,
+  existingReminders = [],
   error,
   hideMasterToggle = false,
 }) => {
@@ -74,6 +97,8 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
   );
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
   const [permissionDenied, setPermissionDenied] = useState(false);
+  const [exactAlarmStatus, setExactAlarmStatus] =
+    useState<ExactAlarmStatus | null>(null);
   const [showHourGrid, setShowHourGrid] = useState(false);
   const [showDateCalendar, setShowDateCalendar] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(() => {
@@ -83,6 +108,23 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
     const ref = base ?? new Date();
     return new Date(ref.getFullYear(), ref.getMonth(), 1);
   });
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    let mounted = true;
+    const refresh = async () => {
+      const status = await getExactAlarmPermissionStatusAsync();
+      if (mounted) setExactAlarmStatus(status);
+    };
+    refresh();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refresh();
+    });
+    return () => {
+      mounted = false;
+      sub.remove();
+    };
+  }, []);
 
   const period: 'AM' | 'PM' = value.hour >= 12 ? 'PM' : 'AM';
   const hour12 = value.hour % 12 === 0 ? 12 : value.hour % 12;
@@ -95,6 +137,24 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
     () => !value.matchRepeatSchedule && isReminderExpired(value),
     [value],
   );
+
+  const anchorOnceReminder = useMemo(() => {
+    const todayStr = toLocalDateKey(new Date());
+    return (
+      existingReminders
+        .filter(
+          (r) =>
+            r.enabled &&
+            r.id !== value.id &&
+            !r.matchRepeatSchedule &&
+            r.frequency === 'once' &&
+            Boolean(r.dateKey) &&
+            (r.dateKey ?? '') > todayStr,
+        )
+        .sort((a, b) => (b.dateKey ?? '').localeCompare(a.dateKey ?? ''))[0] ??
+      null
+    );
+  }, [existingReminders, value.id]);
 
   const handleToggleEnabled = async () => {
     const nextEnabled = !value.enabled;
@@ -152,8 +212,8 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
         next.weekdays = [2, 4, 6];
       }
     } else if (frequency === 'monthly') {
-      if (!next.monthDay || next.monthDay < 1 || next.monthDay > 28) {
-        next.monthDay = Math.min(28, now.getDate());
+      if (!next.monthDay || next.monthDay < 1 || next.monthDay > 31) {
+        next.monthDay = Math.max(1, Math.min(31, now.getDate()));
       }
     }
 
@@ -236,7 +296,24 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
       nextTriggerDate.getHours(),
       nextTriggerDate.getMinutes(),
     );
+    if (
+      !value.matchRepeatSchedule &&
+      value.frequency === 'monthly' &&
+      (value.monthDay ?? 1) >= 29 &&
+      nextTriggerDate.getDate() !== value.monthDay
+    ) {
+      const monthName = nextTriggerDate.toLocaleDateString(undefined, {
+        month: 'short',
+      });
+      return `${dayLabel} at ${timeLabel} (adjusted from ${formatOrdinalDay(value.monthDay ?? 1)} for ${monthName})`;
+    }
     return `${dayLabel} at ${timeLabel}`;
+  };
+
+  const currentOffsetDays = Math.max(0, Math.floor(value.offsetDays ?? 0));
+  const stepOffsetDays = (delta: number) => {
+    const nextOffset = Math.max(0, Math.min(365, currentOffsetDays + delta));
+    onChange({ ...value, offsetDays: nextOffset });
   };
 
   // Calendar grid rows (7 cells per row) for the modal date picker
@@ -324,53 +401,134 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
         <View style={[styles.configCard, hideMasterToggle && { marginTop: 0 }]}>
           {/* Sync with Repeat Schedule Toggle */}
           {isRecurring && repeatConfig && (
-            <Pressable
-              onPress={() =>
-                onChange({
-                  ...value,
-                  matchRepeatSchedule: !value.matchRepeatSchedule,
-                })
-              }
-              style={[
-                styles.syncRepeatRow,
-                value.matchRepeatSchedule && styles.syncRepeatRowActive,
-              ]}
-            >
-              <View style={styles.syncRepeatLeft}>
+            <>
+              <Pressable
+                onPress={() =>
+                  onChange({
+                    ...value,
+                    matchRepeatSchedule: !value.matchRepeatSchedule,
+                  })
+                }
+                style={[
+                  styles.syncRepeatRow,
+                  value.matchRepeatSchedule && styles.syncRepeatRowActive,
+                ]}
+              >
+                <View style={styles.syncRepeatLeft}>
+                  <Ionicons
+                    name="repeat"
+                    size={16}
+                    color={
+                      value.matchRepeatSchedule
+                        ? theme.colors.secondaryGlow
+                        : theme.colors.textSecondary
+                    }
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.syncRepeatTitle}>
+                      Match Repeat Schedule
+                    </Text>
+                    <Text style={styles.syncRepeatSub} numberOfLines={2}>
+                      {value.matchRepeatSchedule
+                        ? `Synced: ${formatRepeatSummary(repeatConfig, weekendDays)}`
+                        : 'Tap to remind automatically on your Repeat dates'}
+                    </Text>
+                  </View>
+                </View>
                 <Ionicons
-                  name="repeat"
-                  size={16}
+                  name={
+                    value.matchRepeatSchedule
+                      ? 'checkmark-circle'
+                      : 'ellipse-outline'
+                  }
+                  size={20}
                   color={
                     value.matchRepeatSchedule
                       ? theme.colors.secondaryGlow
-                      : theme.colors.textSecondary
+                      : theme.colors.textMuted
                   }
                 />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.syncRepeatTitle}>
-                    Match Repeat Schedule
-                  </Text>
-                  <Text style={styles.syncRepeatSub} numberOfLines={2}>
-                    {value.matchRepeatSchedule
-                      ? `Synced: ${formatRepeatSummary(repeatConfig, weekendDays)}`
-                      : 'Tap to alert automatically on your Repeat dates'}
-                  </Text>
+              </Pressable>
+
+              {value.matchRepeatSchedule && (
+                <View style={styles.offsetSection}>
+                  <View style={styles.labelRow}>
+                    <Text style={styles.sectionLabel}>Reminder Timing</Text>
+                    <Text style={styles.offsetReadout}>
+                      {formatOffsetLabel(currentOffsetDays)}
+                    </Text>
+                  </View>
+                  <ScrollView
+                    horizontal={true}
+                    showsHorizontalScrollIndicator={false}
+                    nestedScrollEnabled={true}
+                    contentContainerStyle={styles.chipRow}
+                  >
+                    {REMINDER_OFFSET_PRESETS.map((preset) => {
+                      const active = currentOffsetDays === preset.days;
+                      return (
+                        <Pressable
+                          key={preset.days}
+                          onPress={() =>
+                            onChange({ ...value, offsetDays: preset.days })
+                          }
+                          style={[
+                            styles.quickChip,
+                            active && styles.quickChipActive,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.quickChipText,
+                              active && styles.quickChipTextActive,
+                            ]}
+                          >
+                            {preset.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+
+                  <View style={styles.customOffsetRow}>
+                    <Text style={styles.customOffsetLabel}>Custom days before:</Text>
+                    <View style={styles.customOffsetStepper}>
+                      <Pressable
+                        onPress={() => stepOffsetDays(-1)}
+                        disabled={currentOffsetDays <= 0}
+                        style={[
+                          styles.offsetStepBtn,
+                          currentOffsetDays <= 0 && styles.stepperBtnDisabled,
+                        ]}
+                      >
+                        <Ionicons
+                          name="remove"
+                          size={14}
+                          color={
+                            currentOffsetDays <= 0
+                              ? theme.colors.textMuted
+                              : theme.colors.text
+                          }
+                        />
+                      </Pressable>
+                      <Text style={styles.offsetStepVal}>
+                        {currentOffsetDays}d
+                      </Text>
+                      <Pressable
+                        onPress={() => stepOffsetDays(1)}
+                        style={styles.offsetStepBtn}
+                      >
+                        <Ionicons
+                          name="add"
+                          size={14}
+                          color={theme.colors.text}
+                        />
+                      </Pressable>
+                    </View>
+                  </View>
                 </View>
-              </View>
-              <Ionicons
-                name={
-                  value.matchRepeatSchedule
-                    ? 'checkmark-circle'
-                    : 'ellipse-outline'
-                }
-                size={20}
-                color={
-                  value.matchRepeatSchedule
-                    ? theme.colors.secondaryGlow
-                    : theme.colors.textMuted
-                }
-              />
-            </Pressable>
+              )}
+            </>
           )}
 
           {/* Frequency Selector (when not synced to RepeatConfig) */}
@@ -522,6 +680,69 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
                   />
                 </Pressable>
               </View>
+
+              {/* Relative Offset Chips for One-Time Reminder Cascades */}
+              {(() => {
+                const baseDateKey = anchorOnceReminder?.dateKey ?? selectedDateKey;
+                const isAnchoredToExisting = Boolean(anchorOnceReminder?.dateKey);
+                const validOffsets = ONCE_RELATIVE_OFFSETS.map((item) => ({
+                  ...item,
+                  targetKey: shiftDateKey(baseDateKey, -item.days),
+                })).filter((item) => item.targetKey >= todayKey);
+
+                if (validOffsets.length === 0) return null;
+
+                return (
+                  <View style={styles.onceRelativeWrap}>
+                    <Text style={styles.onceRelativeHint}>
+                      {isAnchoredToExisting
+                        ? `Before ${formatDateKeyLabel(baseDateKey)}:`
+                        : 'Shift earlier from selected date:'}
+                    </Text>
+                    <ScrollView
+                      horizontal={true}
+                      showsHorizontalScrollIndicator={false}
+                      nestedScrollEnabled={true}
+                      contentContainerStyle={styles.chipRow}
+                    >
+                      {validOffsets.map((item) => {
+                        const active = selectedDateKey === item.targetKey;
+                        return (
+                          <Pressable
+                            key={item.days}
+                            onPress={() =>
+                              onChange({
+                                ...value,
+                                frequency: 'once',
+                                dateKey: item.targetKey,
+                                ...(isAnchoredToExisting && anchorOnceReminder
+                                  ? {
+                                      hour: anchorOnceReminder.hour,
+                                      minute: anchorOnceReminder.minute,
+                                    }
+                                  : {}),
+                              })
+                            }
+                            style={[
+                              styles.quickChip,
+                              active && styles.quickChipActive,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.quickChipText,
+                                active && styles.quickChipTextActive,
+                              ]}
+                            >
+                              {item.label} ({formatDateKeyLabel(item.targetKey)})
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </ScrollView>
+                  </View>
+                );
+              })()}
             </View>
           )}
 
@@ -600,9 +821,9 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
             value.frequency === 'monthly' && (
             <View style={styles.subSection}>
               <View style={styles.labelRow}>
-                <Text style={styles.sectionLabel}>Day of Month</Text>
+                <Text style={styles.sectionLabel}>Day of Month (1–31)</Text>
                 <Text style={styles.helperCaption}>
-                  1st–28th repeats every month
+                  29th–31st adjust to month end
                 </Text>
               </View>
 
@@ -624,42 +845,49 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
                           active && styles.quickChipTextActive,
                         ]}
                       >
-                        {formatOrdinalDay(day)}
+                        {day === 31 ? '31st (Month End)' : formatOrdinalDay(day)}
                       </Text>
                     </Pressable>
                   );
                 })}
               </View>
 
-              <ScrollView
-                horizontal={true}
-                showsHorizontalScrollIndicator={false}
-                nestedScrollEnabled={true}
-                contentContainerStyle={styles.monthDayScroll}
-              >
-                {Array.from({ length: 28 }, (_, idx) => idx + 1).map((day) => {
-                  const active = (value.monthDay ?? 1) === day;
-                  return (
-                    <Pressable
-                      key={day}
-                      onPress={() => onChange({ ...value, monthDay: day })}
-                      style={[
-                        styles.monthDayPill,
-                        active && styles.monthDayPillActive,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.monthDayText,
-                          active && styles.monthDayTextActive,
-                        ]}
-                      >
-                        {day}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
+              <View style={styles.monthGridCard}>
+                {MONTH_GRID_ROWS.map((row, rowIdx) => (
+                  <View key={`mrow-${rowIdx}`} style={styles.monthGridRow}>
+                    {row.map((day, colIdx) => {
+                      if (day === null) {
+                        return (
+                          <View
+                            key={`mempty-${rowIdx}-${colIdx}`}
+                            style={styles.monthGridSpacer}
+                          />
+                        );
+                      }
+                      const active = (value.monthDay ?? 1) === day;
+                      return (
+                        <Pressable
+                          key={day}
+                          onPress={() => onChange({ ...value, monthDay: day })}
+                          style={[
+                            styles.monthGridCell,
+                            active && styles.monthDayPillActive,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.monthDayText,
+                              active && styles.monthDayTextActive,
+                            ]}
+                          >
+                            {day}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ))}
+              </View>
             </View>
           )}
 
@@ -865,7 +1093,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
           {/* Optional Custom Reminder Note */}
           <View style={styles.subSection}>
             <Text style={styles.sectionLabel}>
-              Notification Note (Optional)
+              Reminder Note (Optional)
             </Text>
             <TextInput
               style={styles.noteInput}
@@ -877,7 +1105,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
             />
           </View>
 
-          {/* Status / Next Alert Preview */}
+          {/* Status / Next Reminder Preview */}
           {isExpired ? (
             <View style={styles.warningBanner}>
               <Ionicons
@@ -903,7 +1131,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
                 color={theme.colors.primaryGlow}
               />
               <Text style={styles.previewText}>
-                Next alert:{' '}
+                Next reminder:{' '}
                 <Text style={styles.previewTextBold}>
                   {formatNextTriggerLabel()}
                 </Text>
@@ -912,6 +1140,27 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
           ) : null}
 
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+          {exactAlarmStatus?.supported &&
+            exactAlarmStatus.nativeModuleAvailable &&
+            !exactAlarmStatus.granted && (
+              <View style={styles.warningBanner}>
+                <Ionicons
+                  name="alarm-outline"
+                  size={16}
+                  color={theme.colors.warning}
+                />
+                <Text style={styles.warningText}>
+                  Exact reminder timing is off. Allow Alarms & reminders to prevent OS delays.
+                </Text>
+                <Pressable
+                  onPress={() => openExactAlarmSettingsAsync()}
+                  style={styles.fixTimeBtn}
+                >
+                  <Text style={styles.fixTimeBtnText}>Fix</Text>
+                </Pressable>
+              </View>
+            )}
 
           {permissionDenied && (
             <View style={styles.warningBanner}>
@@ -922,7 +1171,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
               />
               <Text style={styles.warningText}>
                 Notification permission is disabled. Enable it in device
-                settings to receive alerts.
+                settings to receive reminders.
               </Text>
             </View>
           )}
@@ -935,7 +1184,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
                 color={theme.colors.textSecondary}
               />
               <Text style={styles.infoText}>
-                Reminder settings are saved, and local push alerts trigger on
+                Reminder settings are saved, and local reminders trigger on
                 iOS & Android devices.
               </Text>
             </View>
@@ -1310,6 +1559,88 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   monthDayScroll: {
     gap: 6,
     paddingVertical: 2,
+  },
+  monthGridCard: {
+    gap: 6,
+    padding: 8,
+    borderRadius: theme.radius.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.card,
+  },
+  monthGridRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  monthGridCell: {
+    flex: 1,
+    height: 34,
+    borderRadius: theme.radius.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monthGridSpacer: {
+    flex: 1,
+    height: 34,
+  },
+  offsetSection: {
+    marginBottom: 4,
+  },
+  offsetReadout: {
+    fontSize: 12,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.secondaryGlow,
+    marginBottom: 8,
+  },
+  customOffsetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: theme.radius.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.card,
+  },
+  customOffsetLabel: {
+    fontSize: 12,
+    color: theme.colors.textSecondary,
+    fontWeight: theme.fonts.weight.medium,
+  },
+  customOffsetStepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  offsetStepBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: theme.radius.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surfaceMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  offsetStepVal: {
+    minWidth: 32,
+    textAlign: 'center',
+    fontSize: 12,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
+  },
+  onceRelativeWrap: {
+    marginTop: 10,
+  },
+  onceRelativeHint: {
+    fontSize: 11,
+    color: theme.colors.textMuted,
+    marginBottom: 6,
   },
   monthDayPill: {
     width: 34,

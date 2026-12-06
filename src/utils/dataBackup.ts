@@ -12,6 +12,7 @@ import {
   normalizeHexColor,
 } from './categoryAppearance';
 import { parseDateKeyParts, parseValidDate, toLocalDateKey } from './dateUtils';
+import { createReminderId, normalizeGoalReminders } from './reminderFormatting';
 import {
   DEFAULT_WEEKEND_DAYS,
   normalizeRepeatConfig,
@@ -102,14 +103,20 @@ export function getBackupFilename(date: Date = new Date(), withTime = false): st
 function stripEphemeralReminderFields(reminder?: GoalReminder): GoalReminder | undefined {
   if (!reminder || !reminder.enabled) return undefined;
   return {
+    id: reminder.id || createReminderId(),
     enabled: true,
     frequency: reminder.frequency,
     hour: reminder.hour,
     minute: reminder.minute,
     ...(reminder.dateKey ? { dateKey: reminder.dateKey } : {}),
     ...(reminder.weekdays?.length ? { weekdays: [...reminder.weekdays] } : {}),
-    ...(typeof reminder.monthDay === 'number' ? { monthDay: reminder.monthDay } : {}),
+    ...(typeof reminder.monthDay === 'number'
+      ? { monthDay: Math.max(1, Math.min(31, reminder.monthDay)) }
+      : {}),
     ...(reminder.matchRepeatSchedule ? { matchRepeatSchedule: true } : {}),
+    ...(reminder.matchRepeatSchedule && typeof reminder.offsetDays === 'number' && reminder.offsetDays > 0
+      ? { offsetDays: Math.floor(reminder.offsetDays) }
+      : {}),
     ...(reminder.note?.trim() ? { note: reminder.note.trim() } : {}),
   };
 }
@@ -122,10 +129,16 @@ export function createBackupPayload(params: {
   themePreference?: ThemePreference;
   weekendDays?: number[];
 }): string {
-  const sanitizedGoals: Goal[] = params.goals.map((goal) => ({
-    ...goal,
-    reminder: stripEphemeralReminderFields(goal.reminder),
-  }));
+  const sanitizedGoals: Goal[] = params.goals.map((goal) => {
+    const cleanReminders = normalizeGoalReminders(goal)
+      .map((rem) => stripEphemeralReminderFields(rem))
+      .filter((rem): rem is GoalReminder => Boolean(rem));
+    const { reminder: _legacyReminder, ...restGoal } = goal;
+    return {
+      ...restGoal,
+      ...(cleanReminders.length > 0 ? { reminders: cleanReminders } : { reminders: [] }),
+    };
+  });
 
   const payload: GoalBackupPayload = {
     format: BACKUP_FORMAT_ID,
@@ -183,6 +196,11 @@ function sanitizeReminder(raw: unknown): GoalReminder | undefined {
   const item = raw as Record<string, unknown>;
   if (item.enabled !== true) return undefined;
 
+  const id =
+    typeof item.id === 'string' && item.id.trim()
+      ? item.id.trim()
+      : createReminderId();
+
   const frequency =
     typeof item.frequency === 'string' &&
     VALID_FREQUENCIES.has(item.frequency as ReminderFrequency)
@@ -224,11 +242,20 @@ function sanitizeReminder(raw: unknown): GoalReminder | undefined {
     typeof item.monthDay === 'number' &&
     Number.isInteger(item.monthDay) &&
     item.monthDay >= 1 &&
-    item.monthDay <= 28
+    item.monthDay <= 31
       ? item.monthDay
       : undefined;
 
   const matchRepeatSchedule = item.matchRepeatSchedule === true ? true : undefined;
+
+  const offsetDays =
+    matchRepeatSchedule &&
+    typeof item.offsetDays === 'number' &&
+    Number.isInteger(item.offsetDays) &&
+    item.offsetDays > 0 &&
+    item.offsetDays <= 365
+      ? item.offsetDays
+      : undefined;
 
   const note =
     typeof item.note === 'string' && item.note.trim()
@@ -236,6 +263,7 @@ function sanitizeReminder(raw: unknown): GoalReminder | undefined {
       : undefined;
 
   return {
+    id,
     enabled: true,
     frequency,
     hour,
@@ -244,6 +272,7 @@ function sanitizeReminder(raw: unknown): GoalReminder | undefined {
     ...(weekdays?.length ? { weekdays } : {}),
     ...(monthDay !== undefined ? { monthDay } : {}),
     ...(matchRepeatSchedule ? { matchRepeatSchedule } : {}),
+    ...(offsetDays !== undefined ? { offsetDays } : {}),
     ...(note ? { note } : {}),
     notificationIds: [],
   };
@@ -311,6 +340,21 @@ function sanitizeGoal(
       ).sort()
     : undefined;
 
+  const rawRemindersList = Array.isArray(item.reminders)
+    ? item.reminders
+        .map((r) => sanitizeReminder(r))
+        .filter((r): r is GoalReminder => Boolean(r))
+    : [];
+  const legacyReminder = sanitizeReminder(item.reminder);
+  const reminders = normalizeGoalReminders({
+    reminders:
+      rawRemindersList.length > 0
+        ? rawRemindersList
+        : legacyReminder
+          ? [legacyReminder]
+          : [],
+  }).map((r) => (isRecurring ? r : { ...r, matchRepeatSchedule: false, offsetDays: undefined }));
+
   return {
     id,
     title,
@@ -324,7 +368,7 @@ function sanitizeGoal(
     completedDates,
     ...(repeatConfig ? { repeatConfig } : {}),
     ...(skippedDates?.length ? { skippedDates } : {}),
-    reminder: sanitizeReminder(item.reminder),
+    ...(reminders.length > 0 ? { reminders } : {}),
   };
 }
 

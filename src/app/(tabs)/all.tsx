@@ -18,8 +18,9 @@ import { ensureVisibleOnSurface } from '../../utils/categoryAppearance';
 import { parseValidDate, toLocalDateKey } from '../../utils/dateUtils';
 import {
   formatDateKeyLabel,
-  formatReminderCompact,
+  formatRemindersBadgeSummary,
   isReminderExpired,
+  normalizeGoalReminders,
 } from '../../utils/reminderFormatting';
 import {
   computeGoalRepeatStats,
@@ -309,48 +310,47 @@ export default function AllGoalsScreen() {
                     </View>
                   )}
 
-                {item.reminder?.enabled && (
-                  <View
-                    style={[
-                      styles.reminderBadge,
-                      ((item.completed && !item.isRecurring) ||
-                        repeatStats?.hasEnded ||
-                        (!item.reminder.matchRepeatSchedule &&
-                          isReminderExpired(item.reminder)))
-                        ? styles.reminderBadgeMuted
-                        : null,
-                    ]}>
-                    <Ionicons
-                      name='notifications-outline'
-                      size={11}
-                      color={
-                        (item.completed && !item.isRecurring) ||
-                        repeatStats?.hasEnded ||
-                        (!item.reminder.matchRepeatSchedule &&
-                          isReminderExpired(item.reminder))
-                          ? theme.colors.textMuted
-                          : theme.colors.primaryGlow
-                      }
-                    />
-                    <Text
+                {(() => {
+                  const goalReminders = normalizeGoalReminders(item);
+                  if (goalReminders.length === 0) return null;
+                  const allExpired = goalReminders.every(
+                    (r) => !r.matchRepeatSchedule && isReminderExpired(r),
+                  );
+                  const isMuted =
+                    (item.completed && !item.isRecurring) ||
+                    Boolean(repeatStats?.hasEnded) ||
+                    allExpired;
+                  return (
+                    <View
                       style={[
-                        styles.reminderBadgeText,
-                        ((item.completed && !item.isRecurring) ||
-                          repeatStats?.hasEnded ||
-                          (!item.reminder.matchRepeatSchedule &&
-                            isReminderExpired(item.reminder))) &&
-                          styles.reminderBadgeTextMuted,
-                      ]}
-                      numberOfLines={1}>
-                      {formatReminderCompact(
-                        item.reminder,
-                        new Date(),
-                        repeatStats?.config,
-                        weekendDays,
-                      )}
-                    </Text>
-                  </View>
-                )}
+                        styles.reminderBadge,
+                        isMuted ? styles.reminderBadgeMuted : null,
+                      ]}>
+                      <Ionicons
+                        name='notifications-outline'
+                        size={11}
+                        color={
+                          isMuted
+                            ? theme.colors.textMuted
+                            : theme.colors.primaryGlow
+                        }
+                      />
+                      <Text
+                        style={[
+                          styles.reminderBadgeText,
+                          isMuted && styles.reminderBadgeTextMuted,
+                        ]}
+                        numberOfLines={1}>
+                        {formatRemindersBadgeSummary(
+                          goalReminders,
+                          new Date(),
+                          repeatStats?.config,
+                          weekendDays,
+                        )}
+                      </Text>
+                    </View>
+                  );
+                })()}
               </View>
 
               <View style={styles.footerRight}>

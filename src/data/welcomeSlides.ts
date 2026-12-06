@@ -158,21 +158,21 @@ export const WELCOME_SLIDES: WelcomeSlide[] = [
     features: [
       {
         icon: 'notifications-outline',
-        title: 'Once, Daily, Weekly & Monthly',
+        title: 'Multiple Distinct Reminders',
         description:
-          'Choose a single date, daily ping, specific weekdays, or a monthly day with custom notes.',
+          'Add multiple schedules per goal—Once, Daily, Weekly, Monthly (1st–31st), or 1 day / 1 week before.',
         accentKey: 'indigo',
       },
       {
         icon: 'checkmark-circle-outline',
         title: 'Smart Auto-Pause & Resume',
         description:
-          'Finishing a one-time goal cancels pending alerts and reschedules if you reopen it.',
+          'Finishing a one-time goal cancels pending reminders and reschedules if you reopen it.',
         accentKey: 'cyan',
       },
       {
         icon: 'navigate-outline',
-        title: 'Direct Notification Deep-Link',
+        title: 'Direct Reminder Deep-Link',
         description:
           'Tap any reminder notification to jump straight into that goal’s details screen.',
         accentKey: 'emerald',

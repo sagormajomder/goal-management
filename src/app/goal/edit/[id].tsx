@@ -126,7 +126,7 @@ export default function EditGoalScreen() {
           router.back();
           if (permissionDenied) {
             showToast({
-              title: 'Saved (Notifications Off)',
+              title: 'Saved (Reminders Off)',
               message: `Changes saved for "${goalTitle}", but notification permission is disabled.`,
               variant: 'warning',
               icon: 'notifications-off-outline',
@@ -136,7 +136,7 @@ export default function EditGoalScreen() {
           showToast({
             title: 'Goal Updated',
             message: reminderSummary
-              ? `"${goalTitle}" saved • Reminder: ${reminderSummary}`
+              ? `"${goalTitle}" saved • ${reminderSummary}`
               : `Changes to "${goalTitle}" have been saved.`,
             variant: 'success',
           });
