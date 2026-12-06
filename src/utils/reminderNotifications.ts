@@ -1,6 +1,11 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import type { Goal } from '../context/GoalContext';
+import { toLocalDateKey } from './dateUtils';
+import {
+  computeGoalRepeatStats,
+  getUpcomingScheduledDateKeys,
+} from './repeatSchedule';
 import { buildLocalDateTime } from './reminderFormatting';
 
 export const GOAL_REMINDER_CHANNEL_ID = 'goal-reminders';
@@ -179,9 +184,11 @@ function buildNotificationContent(
   };
 }
 
+const MAX_HORIZON_NOTIFICATIONS_PER_GOAL = 24;
+
 /**
  * Schedules OS local notifications for a goal's reminder configuration.
- * Automatically skips scheduling for completed one-time goals.
+ * Automatically skips scheduling for completed one-time goals or ended Repeat goals.
  */
 export async function scheduleGoalNotificationsAsync(
   goal: Goal,
@@ -195,6 +202,17 @@ export async function scheduleGoalNotificationsAsync(
 
   // Do not schedule reminders for already-completed one-time goals
   if (!goal.isRecurring && goal.completed) {
+    return { notificationIds: [] };
+  }
+
+  const now = new Date();
+  const todayKey = toLocalDateKey(now);
+  const repeatStats = goal.isRecurring
+    ? computeGoalRepeatStats(goal, todayKey)
+    : null;
+
+  // Do not schedule reminders for ended Repeat goals
+  if (repeatStats?.hasEnded) {
     return { notificationIds: [] };
   }
 
@@ -213,6 +231,101 @@ export async function scheduleGoalNotificationsAsync(
   const scheduledIds: string[] = [];
 
   try {
+    // Repeat schedule-synced reminders
+    if (goal.isRecurring && reminder.matchRepeatSchedule && repeatStats) {
+      const cfg = repeatStats.config;
+      const canUseNativeInfiniteTrigger =
+        cfg.interval === 1 &&
+        cfg.endType === 'never' &&
+        cfg.startDateKey <= todayKey &&
+        (cfg.unit === 'day' ||
+          cfg.unit === 'week' ||
+          (cfg.unit === 'month' &&
+            cfg.monthlyBy !== 'nth_weekday' &&
+            (cfg.monthDay ?? 1) >= 1 &&
+            (cfg.monthDay ?? 1) <= 28));
+
+      if (canUseNativeInfiniteTrigger) {
+        if (cfg.unit === 'day') {
+          const id = await Notifications.scheduleNotificationAsync({
+            content,
+            trigger: {
+              type: Notifications.SchedulableTriggerInputTypes.DAILY,
+              hour: reminder.hour,
+              minute: reminder.minute,
+              ...(channelId ? { channelId } : {}),
+            },
+          });
+          scheduledIds.push(id);
+          return { notificationIds: scheduledIds };
+        }
+
+        if (cfg.unit === 'week') {
+          const weekdays = Array.from(
+            new Set((cfg.weekdays ?? []).filter((d) => d >= 1 && d <= 7)),
+          );
+          for (const weekday of weekdays) {
+            const id = await Notifications.scheduleNotificationAsync({
+              content,
+              trigger: {
+                type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
+                weekday,
+                hour: reminder.hour,
+                minute: reminder.minute,
+                ...(channelId ? { channelId } : {}),
+              },
+            });
+            scheduledIds.push(id);
+          }
+          return { notificationIds: scheduledIds };
+        }
+
+        if (cfg.unit === 'month') {
+          const safeDay = Math.max(1, Math.min(28, cfg.monthDay ?? 1));
+          const id = await Notifications.scheduleNotificationAsync({
+            content,
+            trigger: {
+              type: Notifications.SchedulableTriggerInputTypes.MONTHLY,
+              day: safeDay,
+              hour: reminder.hour,
+              minute: reminder.minute,
+              ...(channelId ? { channelId } : {}),
+            },
+          });
+          scheduledIds.push(id);
+          return { notificationIds: scheduledIds };
+        }
+      }
+
+      // Rolling horizon DATE triggers for custom intervals, nth-weekday, yearly, or end bounds
+      const upcomingKeys = getUpcomingScheduledDateKeys(
+        cfg,
+        todayKey,
+        MAX_HORIZON_NOTIFICATIONS_PER_GOAL + 2,
+        true,
+      );
+      for (const dateKey of upcomingKeys) {
+        if (scheduledIds.length >= MAX_HORIZON_NOTIFICATIONS_PER_GOAL) break;
+        const targetDate = buildLocalDateTime(
+          dateKey,
+          reminder.hour,
+          reminder.minute,
+        );
+        if (!targetDate || targetDate.getTime() <= now.getTime()) continue;
+        const id = await Notifications.scheduleNotificationAsync({
+          content,
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date: targetDate,
+            ...(channelId ? { channelId } : {}),
+          },
+        });
+        scheduledIds.push(id);
+      }
+
+      return { notificationIds: scheduledIds };
+    }
+
     if (reminder.frequency === 'once') {
       const targetDate = reminder.dateKey
         ? buildLocalDateTime(reminder.dateKey, reminder.hour, reminder.minute)

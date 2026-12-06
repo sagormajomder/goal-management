@@ -57,15 +57,15 @@ export const WELCOME_SLIDES: WelcomeSlide[] = [
     badge: 'WELCOME',
     title: 'Turn Every Ambition Into Action',
     subtitle:
-      'Manage one-time milestones and daily recurring habits in one place—with starter goals dated from today ready to explore.',
+      'Manage one-time milestones and flexible repeat habits in one place—with starter goals dated from today ready to explore.',
     accentKey: 'cyan',
     image: require('../../assets/images/welcome/welcome-goals.jpg'),
     features: [
       {
         icon: 'repeat-outline',
-        title: 'One-Time & Recurring Goals',
+        title: 'One-Time & Repeat Goals',
         description:
-          'Complete tasks once or build daily-resetting habits while preserving your full history.',
+          'Complete tasks once or schedule custom daily, weekly, monthly, or yearly repeat habits.',
         accentKey: 'cyan',
       },
       {
@@ -78,7 +78,7 @@ export const WELCOME_SLIDES: WelcomeSlide[] = [
       {
         icon: 'sparkles-outline',
         title: 'Starter Goals Ready',
-        description: 'Six one-time and recurring goals are pre-loaded.',
+        description: 'Six one-time and repeat goals are pre-loaded.',
         accentKey: 'indigo',
       },
     ],
@@ -135,7 +135,7 @@ export const WELCOME_SLIDES: WelcomeSlide[] = [
         icon: 'calendar-outline',
         title: 'Interactive Monthly Calendar',
         description:
-          'Tap any completed day on a goal’s calendar to inspect exact completion timestamps.',
+          'Tap any day on a goal’s calendar to inspect timestamps, mark missed past days complete, or skip rest days.',
         accentKey: 'emerald',
       },
       {

@@ -14,11 +14,19 @@ import { AppTheme } from './Theme';
 import { CategoryIcon } from './CategoryIcon';
 import { CategoryBuilderModal } from './CategoryBuilderModal';
 import { ReminderModal } from './ReminderModal';
+import { RepeatConfigModal } from './RepeatConfigModal';
 import { ToggleSwitch } from './ToggleSwitch';
 import { Goal, useGoals } from '../context/GoalContext';
 import { useNotification } from '../context/NotificationContext';
 import { useTheme } from '../context/ThemeContext';
 import { GoalReminder } from '../types/reminder';
+import type { RepeatConfig } from '../types/repeat';
+import { parseValidDate } from '../utils/dateUtils';
+import {
+  createDefaultRepeatConfig,
+  formatRepeatSummary,
+  normalizeRepeatConfig,
+} from '../utils/repeatSchedule';
 import {
   createDefaultReminder,
   formatReminderSummary,
@@ -46,6 +54,7 @@ const normalizeReminderForCompare = (
         ? [...(reminder.weekdays ?? [])].sort((a, b) => a - b)
         : undefined,
     monthDay: reminder.frequency === 'monthly' ? reminder.monthDay : undefined,
+    matchRepeatSchedule: Boolean(reminder.matchRepeatSchedule),
     note: reminder.note?.trim() || '',
     isRecurring,
   };
@@ -73,7 +82,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
   onDirtyChange,
   onSuccess,
 }) => {
-  const { categories, addGoal, editGoal } = useGoals();
+  const { categories, weekendDays, addGoal, editGoal } = useGoals();
   const { showNotification } = useNotification();
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
@@ -94,6 +103,14 @@ export const GoalForm: React.FC<GoalFormProps> = ({
   const [isRecurring, setIsRecurring] = useState(
     Boolean(initialGoal?.isRecurring),
   );
+  const [repeatConfig, setRepeatConfig] = useState<RepeatConfig>(() => {
+    const anchor = initialGoal?.createdAt
+      ? (parseValidDate(initialGoal.createdAt) ?? new Date())
+      : new Date();
+    return initialGoal?.repeatConfig
+      ? normalizeRepeatConfig(initialGoal.repeatConfig, anchor)
+      : createDefaultRepeatConfig(anchor);
+  });
   const [reminder, setReminder] = useState<GoalReminder>(() =>
     initialGoal?.reminder
       ? { ...initialGoal.reminder }
@@ -105,6 +122,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Modal Triggers
+  const [showRepeatModal, setShowRepeatModal] = useState(false);
   const [showReminderModal, setShowReminderModal] = useState(false);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
 
@@ -116,6 +134,12 @@ export const GoalForm: React.FC<GoalFormProps> = ({
       setPriority(initialGoal.priority);
       setCategoryId(initialGoal.category);
       setIsRecurring(Boolean(initialGoal.isRecurring));
+      const anchor = parseValidDate(initialGoal.createdAt) ?? new Date();
+      setRepeatConfig(
+        initialGoal.repeatConfig
+          ? normalizeRepeatConfig(initialGoal.repeatConfig, anchor)
+          : createDefaultRepeatConfig(anchor),
+      );
       setReminder(
         initialGoal.reminder
           ? { ...initialGoal.reminder }
@@ -149,12 +173,25 @@ export const GoalForm: React.FC<GoalFormProps> = ({
       ),
     );
 
+    const anchor = parseValidDate(initialGoal.createdAt) ?? new Date();
+    const originalRepeat = initialGoal.isRecurring
+      ? JSON.stringify(
+          initialGoal.repeatConfig
+            ? normalizeRepeatConfig(initialGoal.repeatConfig, anchor)
+            : createDefaultRepeatConfig(anchor),
+        )
+      : '';
+    const currentRepeat = isRecurring
+      ? JSON.stringify(normalizeRepeatConfig(repeatConfig, anchor))
+      : '';
+
     return (
       title.trim() !== initialGoal.title.trim() ||
       description.trim() !== initialGoal.description.trim() ||
       priority !== initialGoal.priority ||
       categoryId !== initialGoal.category ||
       isRecurring !== Boolean(initialGoal.isRecurring) ||
+      currentRepeat !== originalRepeat ||
       currentReminder !== originalReminder
     );
   }, [
@@ -165,6 +202,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
     priority,
     categoryId,
     isRecurring,
+    repeatConfig,
     reminder,
   ]);
 
@@ -192,6 +230,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
     );
     if (
       reminder.enabled &&
+      !reminder.matchRepeatSchedule &&
       reminder.frequency === 'once' &&
       isReminderExpired(reminder) &&
       (!wasOriginallyExpired || reminderTouched)
@@ -203,7 +242,12 @@ export const GoalForm: React.FC<GoalFormProps> = ({
     }
 
     const reminderSummary = reminder.enabled
-      ? formatReminderSummary(reminder)
+      ? formatReminderSummary(
+          reminder,
+          new Date(),
+          isRecurring ? repeatConfig : null,
+          weekendDays,
+        )
       : undefined;
 
     setIsSubmitting(true);
@@ -217,6 +261,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
           categoryId,
           isRecurring,
           reminder,
+          isRecurring ? repeatConfig : undefined,
         );
         onSuccess?.({
           goalTitle: trimmedTitle,
@@ -233,6 +278,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
         categoryId,
         isRecurring,
         reminder,
+        isRecurring ? repeatConfig : undefined,
       );
 
       // Reset form after creation
@@ -241,6 +287,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
       setPriority('medium');
       setCategoryId('personal');
       setIsRecurring(false);
+      setRepeatConfig(createDefaultRepeatConfig());
       setReminder(createDefaultReminder(false));
       setReminderTouched(false);
       setReminderError('');
@@ -266,7 +313,7 @@ export const GoalForm: React.FC<GoalFormProps> = ({
   };
 
   const reminderExpired = Boolean(
-    reminder.enabled && isReminderExpired(reminder),
+    reminder.enabled && !reminder.matchRepeatSchedule && isReminderExpired(reminder),
   );
   const editCreatedDate = initialGoal
     ? new Date(initialGoal.createdAt).toLocaleDateString(undefined, {
@@ -399,19 +446,19 @@ export const GoalForm: React.FC<GoalFormProps> = ({
             })}
           </View>
 
-          {/* Recurring Goal Switch Toggle */}
+          {/* Repeat Goal Switch Toggle */}
           <View style={styles.recurringRow}>
             <View style={styles.recurringLeft}>
-              <Text style={styles.recurringTitle}>Recurring Goal 🔄</Text>
+              <Text style={styles.recurringTitle}>Repeat Goal 🔄</Text>
               <Text style={styles.recurringSubtitle}>
                 {isEdit
                   ? 'Switching mode keeps your past completion history'
-                  : 'Enable to track multiple completions over time'}
+                  : 'Repeat on a custom schedule and track past progress'}
               </Text>
             </View>
             <ToggleSwitch
               value={isRecurring}
-              accessibilityLabel="Recurring Goal"
+              accessibilityLabel="Repeat Goal"
               onValueChange={() => {
                 const nextRecurring = !isRecurring;
                 setIsRecurring(nextRecurring);
@@ -421,6 +468,41 @@ export const GoalForm: React.FC<GoalFormProps> = ({
               }}
             />
           </View>
+
+          {/* Repeat Schedule Configuration Trigger Row */}
+          {isRecurring && (
+            <Pressable
+              onPress={() => setShowRepeatModal(true)}
+              style={({ pressed }) => [
+                styles.repeatConfigRow,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <View style={styles.reminderLeft}>
+                <View style={styles.repeatIconBadge}>
+                  <Ionicons
+                    name="repeat"
+                    size={18}
+                    color={theme.colors.secondaryGlow}
+                  />
+                </View>
+                <View style={styles.reminderTextCol}>
+                  <Text style={styles.reminderTitle}>Repeat Schedule</Text>
+                  <Text style={styles.repeatConfigSubtitle} numberOfLines={2}>
+                    {formatRepeatSummary(repeatConfig, weekendDays)}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.reminderRight}>
+                <Text style={styles.repeatActionText}>Configure</Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={16}
+                  color={theme.colors.textMuted}
+                />
+              </View>
+            </Pressable>
+          )}
 
           {/* Compact Reminder Trigger Row (opens ReminderModal) */}
           <Pressable
@@ -473,8 +555,8 @@ export const GoalForm: React.FC<GoalFormProps> = ({
                 >
                   {reminder.enabled
                     ? reminderExpired
-                      ? `Expired (${formatReminderSummary(reminder)}) • Tap to reschedule`
-                      : formatReminderSummary(reminder)
+                      ? `Expired (${formatReminderSummary(reminder, new Date(), isRecurring ? repeatConfig : null, weekendDays)}) • Tap to reschedule`
+                      : formatReminderSummary(reminder, new Date(), isRecurring ? repeatConfig : null, weekendDays)
                     : 'Off • Tap to set a reminder'}
                 </Text>
               </View>
@@ -623,12 +705,20 @@ export const GoalForm: React.FC<GoalFormProps> = ({
       </ScrollView>
 
       {/* Modals */}
+      <RepeatConfigModal
+        visible={showRepeatModal}
+        onClose={() => setShowRepeatModal(false)}
+        value={repeatConfig}
+        onSave={setRepeatConfig}
+      />
+
       <ReminderModal
         visible={showReminderModal}
         onClose={() => setShowReminderModal(false)}
         value={reminder}
         onSave={handleReminderChange}
         isRecurring={isRecurring}
+        repeatConfig={isRecurring ? repeatConfig : null}
       />
 
       <CategoryBuilderModal
@@ -786,6 +876,36 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     fontSize: 11,
     color: theme.colors.textSecondary,
     marginTop: 4,
+  },
+  repeatConfigRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: `${theme.colors.secondary}10`,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: `${theme.colors.secondaryGlow}55`,
+    padding: 12,
+    marginTop: 10,
+  },
+  repeatIconBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: theme.radius.round,
+    backgroundColor: `${theme.colors.secondary}22`,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  repeatConfigSubtitle: {
+    fontSize: 11,
+    color: theme.colors.secondaryGlow,
+    fontWeight: theme.fonts.weight.medium,
+    marginTop: 2,
+  },
+  repeatActionText: {
+    fontSize: theme.fonts.size.xs,
+    fontWeight: theme.fonts.weight.semibold,
+    color: theme.colors.secondaryGlow,
   },
   reminderRow: {
     flexDirection: 'row',

@@ -15,6 +15,7 @@ import { AppTheme } from './Theme';
 import { useTheme } from '../context/ThemeContext';
 import { ReminderSelector } from './ReminderSelector';
 import { GoalReminder } from '../types/reminder';
+import type { RepeatConfig } from '../types/repeat';
 import { toLocalDateKey } from '../utils/dateUtils';
 import { isReminderExpired } from '../utils/reminderFormatting';
 import { ensureNotificationPermissionsAsync } from '../utils/reminderNotifications';
@@ -25,6 +26,7 @@ interface ReminderModalProps {
   value: GoalReminder;
   onSave: (next: GoalReminder) => void;
   isRecurring: boolean;
+  repeatConfig?: RepeatConfig | null;
 }
 
 /**
@@ -36,6 +38,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
   value,
   onSave,
   isRecurring,
+  repeatConfig,
 }) => {
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useTheme();
@@ -51,7 +54,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
 
     if (!value.enabled) {
       if (isRecurring && initial.frequency === 'once') {
-        initial = { ...initial, frequency: 'daily' };
+        initial = { ...initial, frequency: 'daily', matchRepeatSchedule: true };
       } else if (initial.frequency === 'once' && isReminderExpired(initial, now)) {
         const inOneHour = new Date(now.getTime() + 60 * 60 * 1000);
         initial = {
@@ -74,7 +77,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
   }, [visible, value, isRecurring]);
 
   const handleSave = () => {
-    if (draft.frequency === 'once' && isReminderExpired(draft)) {
+    if (!draft.matchRepeatSchedule && draft.frequency === 'once' && isReminderExpired(draft)) {
       setDraftError('Please choose a future date and time for this one-time reminder.');
       return;
     }
@@ -148,6 +151,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                 if (draftError) setDraftError('');
               }}
               isRecurring={isRecurring}
+              repeatConfig={repeatConfig}
               error={draftError}
               hideMasterToggle={true}
             />

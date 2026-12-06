@@ -1,4 +1,6 @@
 import type { Goal } from '../context/GoalContext';
+import type { RepeatConfig } from '../types/repeat';
+import { createDefaultRepeatConfig } from '../utils/repeatSchedule';
 
 interface DefaultGoalTemplate {
   id: string;
@@ -7,6 +9,7 @@ interface DefaultGoalTemplate {
   priority: Goal['priority'];
   category: string;
   isRecurring: boolean;
+  weekdaysOnly?: boolean;
 }
 
 const DEFAULT_GOAL_TEMPLATES: DefaultGoalTemplate[] = [
@@ -36,6 +39,7 @@ const DEFAULT_GOAL_TEMPLATES: DefaultGoalTemplate[] = [
     priority: 'medium',
     category: 'work',
     isRecurring: true,
+    weekdaysOnly: true,
   },
   {
     id: 'starter_monthly_budget',
@@ -67,21 +71,37 @@ const DEFAULT_GOAL_TEMPLATES: DefaultGoalTemplate[] = [
 ];
 
 /**
- * Generates starter one-time and recurring goals stamped with the user's first-install date.
+ * Generates starter one-time and repeat goals stamped with the user's first-install date.
  */
 export function createDefaultGoals(installDate: Date = new Date()): Goal[] {
   const createdAt = installDate.toISOString();
 
-  return DEFAULT_GOAL_TEMPLATES.map((template) => ({
-    id: template.id,
-    title: template.title,
-    description: template.description,
-    completed: false,
-    priority: template.priority,
-    category: template.category,
-    createdAt,
-    isRecurring: template.isRecurring,
-    hasRecurringHistory: template.isRecurring,
-    completedDates: [],
-  }));
+  return DEFAULT_GOAL_TEMPLATES.map((template) => {
+    let repeatConfig: RepeatConfig | undefined;
+    if (template.isRecurring) {
+      const base = createDefaultRepeatConfig(installDate);
+      repeatConfig = template.weekdaysOnly
+        ? {
+            ...base,
+            interval: 1,
+            unit: 'week',
+            weekdays: [2, 3, 4, 5, 6],
+          }
+        : base;
+    }
+
+    return {
+      id: template.id,
+      title: template.title,
+      description: template.description,
+      completed: false,
+      priority: template.priority,
+      category: template.category,
+      createdAt,
+      isRecurring: template.isRecurring,
+      hasRecurringHistory: template.isRecurring,
+      ...(repeatConfig ? { repeatConfig } : {}),
+      completedDates: [],
+    };
+  });
 }

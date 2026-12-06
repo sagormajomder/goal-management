@@ -12,6 +12,7 @@ export interface GoalReminder {
   dateKey?: string; // YYYY-MM-DD local date for 'once'
   weekdays?: number[]; // 1..7 for 'weekly'
   monthDay?: number; // 1..28 for 'monthly'
+  matchRepeatSchedule?: boolean; // When true on Repeat goals, fires on RepeatConfig dates
   note?: string; // Optional custom reminder body text
   notificationIds?: string[]; // Active OS scheduled notification IDs
 }

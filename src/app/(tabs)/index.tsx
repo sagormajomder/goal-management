@@ -14,17 +14,43 @@ import { useTheme } from '../../context/ThemeContext';
 import { CircularProgress } from '../../components/CircularProgress';
 import { collectCompletedDateKeys, toLocalDateKey } from '../../utils/dateUtils';
 import { formatReminderCompact } from '../../utils/reminderFormatting';
+import {
+  computeGoalRepeatStats,
+  formatRepeatCompact,
+} from '../../utils/repeatSchedule';
 
 const PRIORITY_WEIGHT = { high: 3, medium: 2, low: 1 };
 
 export default function DashboardScreen() {
-  const { goals, currentStreak, longestStreak, toggleComplete } = useGoals();
+  const { goals, currentStreak, longestStreak, weekendDays, toggleComplete } = useGoals();
   const { theme } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useRouter();
 
-  const totalGoals = goals.length;
-  const completedGoals = goals.filter((g) => g.completed).length;
+  const todayStr = toLocalDateKey(new Date());
+
+  const repeatStatsByGoalId = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof computeGoalRepeatStats>>();
+    for (const goal of goals) {
+      if (goal.isRecurring) {
+        map.set(goal.id, computeGoalRepeatStats(goal, todayStr));
+      }
+    }
+    return map;
+  }, [goals, todayStr]);
+
+  // Dashboard counts one-time goals + Repeat goals active/scheduled today
+  const activeTodayGoals = useMemo(
+    () =>
+      goals.filter((g) => {
+        if (!g.isRecurring) return true;
+        return Boolean(repeatStatsByGoalId.get(g.id)?.isActiveToday);
+      }),
+    [goals, repeatStatsByGoalId],
+  );
+
+  const totalGoals = activeTodayGoals.length;
+  const completedGoals = activeTodayGoals.filter((g) => g.completed).length;
   const pendingGoals = totalGoals - completedGoals;
   
   const completionRate = totalGoals > 0 ? completedGoals / totalGoals : 0;
@@ -47,16 +73,14 @@ export default function DashboardScreen() {
     return days;
   }, [goals]);
 
-  const todayStr = toLocalDateKey(new Date());
-
-  // Get today's brief focus (top 3 highest-priority pending goals)
+  // Get today's brief focus (top 3 highest-priority pending goals active today)
   const todayFocus = useMemo(
     () =>
-      goals
+      activeTodayGoals
         .filter((g) => !g.completed)
         .sort((a, b) => PRIORITY_WEIGHT[b.priority] - PRIORITY_WEIGHT[a.priority])
         .slice(0, 3),
-    [goals],
+    [activeTodayGoals],
   );
 
   // Formatted date header
@@ -226,7 +250,15 @@ export default function DashboardScreen() {
                         {goal.title}
                       </Text>
                       {goal.isRecurring && (
-                        <Text style={styles.recurringLabelMini}>🔄 Recurring</Text>
+                        <Text style={styles.recurringLabelMini}>
+                          🔄{' '}
+                          {(() => {
+                            const stats = repeatStatsByGoalId.get(goal.id);
+                            return stats
+                              ? formatRepeatCompact(stats.config, weekendDays)
+                              : 'Repeat';
+                          })()}
+                        </Text>
                       )}
                     </View>
                     {goal.description ? (
@@ -242,7 +274,12 @@ export default function DashboardScreen() {
                           color={theme.colors.primaryGlow}
                         />
                         <Text style={styles.focusReminderText} numberOfLines={1}>
-                          {formatReminderCompact(goal.reminder)}
+                          {formatReminderCompact(
+                            goal.reminder,
+                            new Date(),
+                            repeatStatsByGoalId.get(goal.id)?.config,
+                            weekendDays,
+                          )}
                         </Text>
                       </View>
                     ) : null}
@@ -263,16 +300,18 @@ export default function DashboardScreen() {
             <Ionicons name="checkmark-done-circle-outline" size={40} color={theme.colors.success} />
             <Text style={styles.emptyFocusTitle}>All Caught Up!</Text>
             <Text style={styles.emptyFocusSubtitle}>
-              {totalGoals === 0 
-                ? 'Create a goal to begin tracking your achievements.' 
-                : 'Awesome job! All goals on your focus list are complete.'}
+              {goals.length === 0
+                ? 'Create a goal to begin tracking your achievements.'
+                : totalGoals === 0
+                  ? 'No goals are scheduled for today. Check All Goals to manage your repeat schedules.'
+                  : 'Awesome job! All goals scheduled for today are complete.'}
             </Text>
             <Pressable
-              onPress={() => router.push(totalGoals === 0 ? '/add' as any : '/all' as any)}
+              onPress={() => router.push(goals.length === 0 ? '/add' as any : '/all' as any)}
               style={styles.focusActionButton}
             >
               <Text style={styles.focusActionButtonText}>
-                {totalGoals === 0 ? 'Create New Goal' : 'Manage All Goals'}
+                {goals.length === 0 ? 'Create New Goal' : 'Manage All Goals'}
               </Text>
             </Pressable>
           </View>

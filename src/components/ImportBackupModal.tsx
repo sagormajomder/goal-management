@@ -232,7 +232,7 @@ export const ImportBackupModal: React.FC<ImportBackupModalProps> = ({
                       <Text style={styles.statValue}>
                         {preview.summary.recurringCount}
                       </Text>
-                      <Text style={styles.statLabel}>Recurring</Text>
+                      <Text style={styles.statLabel}>Repeat</Text>
                     </View>
                     <View style={styles.statBox}>
                       <Text style={styles.statValue}>

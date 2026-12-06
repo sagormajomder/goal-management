@@ -12,6 +12,7 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppTheme } from './Theme';
 import { ToggleSwitch } from './ToggleSwitch';
+import { useGoals } from '../context/GoalContext';
 import { useTheme } from '../context/ThemeContext';
 import {
   GoalReminder,
@@ -19,7 +20,12 @@ import {
   ReminderFrequency,
   WEEKDAY_OPTIONS,
 } from '../types/reminder';
+import type { RepeatConfig } from '../types/repeat';
 import { toLocalDateKey } from '../utils/dateUtils';
+import {
+  formatRepeatSummary,
+  getWeekdayDaysFromWeekends,
+} from '../utils/repeatSchedule';
 import {
   buildLocalDateTime,
   formatDateKeyLabel,
@@ -36,6 +42,7 @@ interface ReminderSelectorProps {
   value: GoalReminder;
   onChange: (next: GoalReminder) => void;
   isRecurring: boolean;
+  repeatConfig?: RepeatConfig | null;
   error?: string;
   hideMasterToggle?: boolean;
 }
@@ -55,10 +62,16 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
   value,
   onChange,
   isRecurring,
+  repeatConfig,
   error,
   hideMasterToggle = false,
 }) => {
+  const { weekendDays } = useGoals();
   const { theme, isDark } = useTheme();
+  const weekdayDays = useMemo(
+    () => getWeekdayDaysFromWeekends(weekendDays),
+    [weekendDays],
+  );
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [showHourGrid, setShowHourGrid] = useState(false);
@@ -74,8 +87,14 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
   const period: 'AM' | 'PM' = value.hour >= 12 ? 'PM' : 'AM';
   const hour12 = value.hour % 12 === 0 ? 12 : value.hour % 12;
 
-  const nextTriggerDate = useMemo(() => getNextReminderDate(value), [value]);
-  const isExpired = useMemo(() => isReminderExpired(value), [value]);
+  const nextTriggerDate = useMemo(
+    () => getNextReminderDate(value, new Date(), { repeatConfig }),
+    [value, repeatConfig],
+  );
+  const isExpired = useMemo(
+    () => !value.matchRepeatSchedule && isReminderExpired(value),
+    [value],
+  );
 
   const handleToggleEnabled = async () => {
     const nextEnabled = !value.enabled;
@@ -113,7 +132,11 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
 
   const handleSelectFrequency = (frequency: ReminderFrequency) => {
     const now = new Date();
-    let next: GoalReminder = { ...value, frequency };
+    const next: GoalReminder = {
+      ...value,
+      frequency,
+      matchRepeatSchedule: false,
+    };
 
     if (frequency === 'once') {
       if (!next.dateKey || isReminderExpired(next, now)) {
@@ -282,7 +305,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
               numberOfLines={1}
             >
               {value.enabled
-                ? formatReminderSummary(value)
+                ? formatReminderSummary(value, new Date(), repeatConfig, weekendDays)
                 : 'Get notified so you never miss this goal'}
             </Text>
           </View>
@@ -299,35 +322,91 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
       {/* Expanded Reminder Configurator */}
       {(value.enabled || hideMasterToggle) && (
         <View style={[styles.configCard, hideMasterToggle && { marginTop: 0 }]}>
-          {/* Frequency Selector */}
-          <Text style={styles.sectionLabel}>Repeat Schedule</Text>
-          <View style={styles.frequencyGrid}>
-            {REMINDER_FREQUENCIES.map((item) => {
-              const isSelected = value.frequency === item.value;
-              return (
-                <Pressable
-                  key={item.value}
-                  onPress={() => handleSelectFrequency(item.value)}
-                  style={[
-                    styles.frequencyPill,
-                    isSelected && styles.frequencyPillActive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.frequencyLabel,
-                      isSelected && styles.frequencyLabelActive,
-                    ]}
-                  >
-                    {item.label}
+          {/* Sync with Repeat Schedule Toggle */}
+          {isRecurring && repeatConfig && (
+            <Pressable
+              onPress={() =>
+                onChange({
+                  ...value,
+                  matchRepeatSchedule: !value.matchRepeatSchedule,
+                })
+              }
+              style={[
+                styles.syncRepeatRow,
+                value.matchRepeatSchedule && styles.syncRepeatRowActive,
+              ]}
+            >
+              <View style={styles.syncRepeatLeft}>
+                <Ionicons
+                  name="repeat"
+                  size={16}
+                  color={
+                    value.matchRepeatSchedule
+                      ? theme.colors.secondaryGlow
+                      : theme.colors.textSecondary
+                  }
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.syncRepeatTitle}>
+                    Match Repeat Schedule
                   </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+                  <Text style={styles.syncRepeatSub} numberOfLines={2}>
+                    {value.matchRepeatSchedule
+                      ? `Synced: ${formatRepeatSummary(repeatConfig, weekendDays)}`
+                      : 'Tap to alert automatically on your Repeat dates'}
+                  </Text>
+                </View>
+              </View>
+              <Ionicons
+                name={
+                  value.matchRepeatSchedule
+                    ? 'checkmark-circle'
+                    : 'ellipse-outline'
+                }
+                size={20}
+                color={
+                  value.matchRepeatSchedule
+                    ? theme.colors.secondaryGlow
+                    : theme.colors.textMuted
+                }
+              />
+            </Pressable>
+          )}
+
+          {/* Frequency Selector (when not synced to RepeatConfig) */}
+          {!(isRecurring && repeatConfig && value.matchRepeatSchedule) && (
+            <>
+              <Text style={styles.sectionLabel}>Reminder Frequency</Text>
+              <View style={styles.frequencyGrid}>
+                {REMINDER_FREQUENCIES.map((item) => {
+                  const isSelected = value.frequency === item.value;
+                  return (
+                    <Pressable
+                      key={item.value}
+                      onPress={() => handleSelectFrequency(item.value)}
+                      style={[
+                        styles.frequencyPill,
+                        isSelected && styles.frequencyPillActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.frequencyLabel,
+                          isSelected && styles.frequencyLabelActive,
+                        ]}
+                      >
+                        {item.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          )}
 
           {/* Frequency-Specific Controls */}
-          {value.frequency === 'once' && (
+          {!(isRecurring && repeatConfig && value.matchRepeatSchedule) &&
+            value.frequency === 'once' && (
             <View style={styles.subSection}>
               <Text style={styles.sectionLabel}>Quick Schedule</Text>
               <ScrollView
@@ -446,7 +525,8 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
             </View>
           )}
 
-          {value.frequency === 'weekly' && (
+          {!(isRecurring && repeatConfig && value.matchRepeatSchedule) &&
+            value.frequency === 'weekly' && (
             <View style={styles.subSection}>
               <Text style={styles.sectionLabel}>Repeat Days</Text>
               <View style={styles.weekdayRow}>
@@ -482,8 +562,10 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
                 contentContainerStyle={[styles.chipRow, { marginTop: 10 }]}
               >
                 {[
-                  { label: 'Weekdays', days: [2, 3, 4, 5, 6] },
-                  { label: 'Weekends', days: [1, 7] },
+                  { label: 'Weekdays', days: weekdayDays },
+                  ...(weekendDays.length > 0
+                    ? [{ label: 'Weekends', days: weekendDays }]
+                    : []),
                   { label: 'M / W / F', days: [2, 4, 6] },
                   { label: 'Every Day', days: [1, 2, 3, 4, 5, 6, 7] },
                 ].map((preset) => {
@@ -514,7 +596,8 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
             </View>
           )}
 
-          {value.frequency === 'monthly' && (
+          {!(isRecurring && repeatConfig && value.matchRepeatSchedule) &&
+            value.frequency === 'monthly' && (
             <View style={styles.subSection}>
               <View style={styles.labelRow}>
                 <Text style={styles.sectionLabel}>Day of Month</Text>
@@ -1049,6 +1132,38 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.borderGlow,
     padding: 14,
+  },
+  syncRepeatRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    padding: 10,
+    borderRadius: theme.radius.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.card,
+    marginBottom: 12,
+  },
+  syncRepeatRowActive: {
+    borderColor: `${theme.colors.secondaryGlow}66`,
+    backgroundColor: `${theme.colors.secondary}14`,
+  },
+  syncRepeatLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  syncRepeatTitle: {
+    fontSize: 12,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
+  },
+  syncRepeatSub: {
+    fontSize: 11,
+    color: theme.colors.textSecondary,
+    marginTop: 1,
   },
   sectionLabel: {
     fontSize: 12,

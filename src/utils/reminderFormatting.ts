@@ -1,5 +1,13 @@
 import { GoalReminder, WEEKDAY_OPTIONS } from '../types/reminder';
+import type { RepeatConfig } from '../types/repeat';
 import { toLocalDateKey } from './dateUtils';
+import {
+  DEFAULT_WEEKEND_DAYS,
+  formatRepeatCompact,
+  getUpcomingScheduledDateKeys,
+  getWeekdayDaysFromWeekends,
+  normalizeWeekendDays,
+} from './repeatSchedule';
 
 /**
  * Formats 24-hour time as a clean 12-hour string like "9:05 AM".
@@ -99,7 +107,10 @@ export function formatOrdinalDay(day: number): string {
 /**
  * Formats selected weekdays (1..7) concisely.
  */
-export function formatWeekdaysLabel(weekdays?: number[]): string {
+export function formatWeekdaysLabel(
+  weekdays?: number[],
+  weekendDays: number[] = DEFAULT_WEEKEND_DAYS,
+): string {
   const uniqueSorted = Array.from(
     new Set((weekdays ?? []).filter((d) => d >= 1 && d <= 7)),
   ).sort((a, b) => a - b);
@@ -107,9 +118,16 @@ export function formatWeekdaysLabel(weekdays?: number[]): string {
   if (uniqueSorted.length === 0) return 'No days selected';
   if (uniqueSorted.length === 7) return 'Every day';
 
+  const normalizedWeekends = normalizeWeekendDays(weekendDays);
+  const normalizedWeekdays = getWeekdayDaysFromWeekends(normalizedWeekends);
+
   const key = uniqueSorted.join(',');
-  if (key === '2,3,4,5,6') return 'Weekdays';
-  if (key === '1,7') return 'Weekends';
+  if (normalizedWeekdays.length > 0 && key === normalizedWeekdays.join(',')) {
+    return 'Weekdays';
+  }
+  if (normalizedWeekends.length > 0 && key === normalizedWeekends.join(',')) {
+    return 'Weekends';
+  }
 
   return uniqueSorted
     .map(
@@ -144,10 +162,32 @@ export function isReminderExpired(
 export function getNextReminderDate(
   reminder?: GoalReminder,
   now: Date = new Date(),
+  repeatContext?: {
+    repeatConfig?: RepeatConfig | null;
+    hasEnded?: boolean;
+  },
 ): Date | null {
   if (!reminder?.enabled) return null;
+  if (repeatContext?.hasEnded) return null;
 
   const { frequency, hour, minute } = reminder;
+
+  if (reminder.matchRepeatSchedule && repeatContext?.repeatConfig) {
+    const todayKey = toLocalDateKey(now);
+    const upcomingKeys = getUpcomingScheduledDateKeys(
+      repeatContext.repeatConfig,
+      todayKey,
+      5,
+      true,
+    );
+    for (const key of upcomingKeys) {
+      const candidate = buildLocalDateTime(key, hour, minute);
+      if (candidate && candidate.getTime() > now.getTime()) {
+        return candidate;
+      }
+    }
+    return null;
+  }
 
   if (frequency === 'once') {
     if (!reminder.dateKey) return null;
@@ -230,10 +270,19 @@ export function getNextReminderDate(
 export function formatReminderSummary(
   reminder?: GoalReminder,
   now: Date = new Date(),
+  repeatConfig?: RepeatConfig | null,
+  weekendDays: number[] = DEFAULT_WEEKEND_DAYS,
 ): string {
   if (!reminder?.enabled) return 'Off';
 
   const timeStr = formatTime12h(reminder.hour, reminder.minute);
+
+  if (reminder.matchRepeatSchedule) {
+    if (repeatConfig) {
+      return `${formatRepeatCompact(repeatConfig, weekendDays)} at ${timeStr}`;
+    }
+    return `Matches Repeat at ${timeStr}`;
+  }
 
   switch (reminder.frequency) {
     case 'once': {
@@ -245,7 +294,7 @@ export function formatReminderSummary(
     case 'daily':
       return `Daily at ${timeStr}`;
     case 'weekly': {
-      const daysLabel = formatWeekdaysLabel(reminder.weekdays);
+      const daysLabel = formatWeekdaysLabel(reminder.weekdays, weekendDays);
       if (daysLabel === 'Every day') return `Daily at ${timeStr}`;
       return `${daysLabel} at ${timeStr}`;
     }
@@ -264,9 +313,18 @@ export function formatReminderSummary(
 export function formatReminderCompact(
   reminder?: GoalReminder,
   now: Date = new Date(),
+  repeatConfig?: RepeatConfig | null,
+  weekendDays: number[] = DEFAULT_WEEKEND_DAYS,
 ): string {
   if (!reminder?.enabled) return '';
   const timeStr = formatTime12h(reminder.hour, reminder.minute);
+
+  if (reminder.matchRepeatSchedule) {
+    if (repeatConfig) {
+      return `${formatRepeatCompact(repeatConfig, weekendDays)} • ${timeStr}`;
+    }
+    return `Repeat • ${timeStr}`;
+  }
 
   switch (reminder.frequency) {
     case 'once': {
@@ -278,7 +336,7 @@ export function formatReminderCompact(
     case 'daily':
       return `Daily • ${timeStr}`;
     case 'weekly': {
-      const daysLabel = formatWeekdaysLabel(reminder.weekdays);
+      const daysLabel = formatWeekdaysLabel(reminder.weekdays, weekendDays);
       return `${daysLabel} • ${timeStr}`;
     }
     case 'monthly': {
@@ -307,6 +365,7 @@ export function createDefaultReminder(
     return {
       enabled: false,
       frequency: 'daily',
+      matchRepeatSchedule: true,
       hour: 9,
       minute: 0,
       dateKey: toLocalDateKey(tomorrow),

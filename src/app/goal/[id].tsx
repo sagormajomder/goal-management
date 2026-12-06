@@ -33,6 +33,10 @@ import {
   getNextReminderDate,
   isReminderExpired,
 } from '../../utils/reminderFormatting';
+import {
+  computeGoalRepeatStats,
+  formatRepeatSummary,
+} from '../../utils/repeatSchedule';
 
 type LogViewMode = 'all' | 'week' | 'month';
 
@@ -56,10 +60,13 @@ export default function GoalDetailsScreen() {
   const {
     goals,
     categories,
+    weekendDays,
     toggleComplete,
+    setGoalCompletionForDate,
+    toggleGoalSkipDate,
     deleteRecurringCompletion,
   } = useGoals();
-  const { showNotification } = useNotification();
+  const { showNotification, showToast } = useNotification();
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
   const [logViewMode, setLogViewMode] = useState<LogViewMode>('all');
@@ -163,8 +170,13 @@ export default function GoalDetailsScreen() {
     goal.isRecurring || goal.hasRecurringHistory || completedDates.length > 1,
   );
 
-  // Statistics Calculations
   const now = new Date();
+  const todayKey = toLocalDateKey(now);
+  const repeatStats = goal.isRecurring
+    ? computeGoalRepeatStats(goal, todayKey)
+    : null;
+
+  // Statistics Calculations
   const nowMs = now.getTime();
   const oneDayMs = 24 * 60 * 60 * 1000;
 
@@ -200,6 +212,54 @@ export default function GoalDetailsScreen() {
       showNotification({
         title: 'Error',
         message: 'Failed to update goal status.',
+        variant: 'error',
+      });
+    }
+  };
+
+  const handleToggleDateCompletion = async (
+    dateKey: string,
+    nextCompleted: boolean,
+  ) => {
+    try {
+      await setGoalCompletionForDate(goal.id, dateKey, nextCompleted);
+      const label = formatDateKeyLabel(dateKey, now);
+      showToast({
+        title: nextCompleted ? 'Day Marked Completed' : 'Completion Removed',
+        message: nextCompleted
+          ? `Logged completion for ${label}.`
+          : `Removed completion for ${label}.`,
+        variant: nextCompleted ? 'success' : 'info',
+        icon: nextCompleted ? 'checkmark-circle-outline' : 'arrow-undo-outline',
+      });
+    } catch (err) {
+      console.error(err);
+      showNotification({
+        title: 'Error',
+        message: 'Failed to update completion date.',
+        variant: 'error',
+      });
+    }
+  };
+
+  const handleToggleDateSkip = async (dateKey: string) => {
+    const wasSkipped = Boolean(goal.skippedDates?.includes(dateKey));
+    try {
+      await toggleGoalSkipDate(goal.id, dateKey);
+      const label = formatDateKeyLabel(dateKey, now);
+      showToast({
+        title: wasSkipped ? 'Day Unskipped' : 'Day Skipped',
+        message: wasSkipped
+          ? `${label} restored to scheduled occurrences.`
+          : `${label} marked as a rest/skip day (streak preserved).`,
+        variant: 'info',
+        icon: 'pause-circle-outline',
+      });
+    } catch (err) {
+      console.error(err);
+      showNotification({
+        title: 'Error',
+        message: 'Failed to update skip status.',
         variant: 'error',
       });
     }
@@ -370,7 +430,7 @@ export default function GoalDetailsScreen() {
                     size={12}
                     color={theme.colors.secondaryGlow}
                   />
-                  <Text style={styles.recurringBadgeText}>RECURRING</Text>
+                  <Text style={styles.recurringBadgeText}>REPEAT</Text>
                 </View>
               )}
             </View>
@@ -384,6 +444,48 @@ export default function GoalDetailsScreen() {
             <Text style={styles.goalDescMuted}>No description provided.</Text>
           )}
 
+          {goal.isRecurring && repeatStats && (
+            <View style={styles.repeatInfoStrip}>
+              <View style={styles.repeatInfoLeft}>
+                <Ionicons
+                  name='repeat'
+                  size={15}
+                  color={theme.colors.secondaryGlow}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.repeatInfoSummary}>
+                    {formatRepeatSummary(repeatStats.config, weekendDays)}
+                  </Text>
+                  <Text style={styles.repeatInfoSub}>
+                    {repeatStats.hasEnded
+                      ? repeatStats.completionTargetCount !== null
+                        ? `Target reached (${repeatStats.completionsTowardTarget}/${repeatStats.completionTargetCount} completions)`
+                        : repeatStats.effectiveEndDateKey
+                          ? `Ended on ${formatDateKeyLabel(repeatStats.effectiveEndDateKey, now)}`
+                          : 'Repeat schedule ended'
+                      : repeatStats.isBeforeStart
+                        ? `Starts ${formatDateKeyLabel(repeatStats.config.startDateKey, now)}`
+                        : repeatStats.completionTargetCount !== null
+                          ? `Progress: ${repeatStats.completionsTowardTarget}/${repeatStats.completionTargetCount} completions${
+                              repeatStats.nextScheduledDateKey
+                                ? ` • Next: ${formatDateKeyLabel(repeatStats.nextScheduledDateKey, now)}`
+                                : ''
+                            }`
+                          : repeatStats.nextScheduledDateKey
+                            ? `Next: ${formatDateKeyLabel(repeatStats.nextScheduledDateKey, now)}`
+                            : 'Active'}
+                  </Text>
+                </View>
+              </View>
+              <Pressable
+                onPress={() => router.push(`/goal/edit/${goal.id}` as any)}
+                hitSlop={6}
+              >
+                <Text style={styles.repeatInfoEdit}>Edit</Text>
+              </Pressable>
+            </View>
+          )}
+
           <View style={styles.cardDivider} />
 
           <Text style={styles.creationDate}>
@@ -393,15 +495,28 @@ export default function GoalDetailsScreen() {
 
         {/* Completion Status Card (Shown above analytics for all goals) */}
         {(() => {
-          const todayKey = toLocalDateKey(now);
           const todayEntry = sortedHistory.find(
             item => toLocalDateKey(item.date) === todayKey,
+          );
+          const isEnded = Boolean(goal.isRecurring && repeatStats?.hasEnded);
+          const isOffDayToday = Boolean(
+            goal.isRecurring &&
+              repeatStats &&
+              !repeatStats.hasEnded &&
+              !repeatStats.isScheduledToday &&
+              !goal.completed,
           );
 
           const statusTitle = goal.isRecurring
             ? goal.completed
               ? 'Completed Today'
-              : 'Pending Today'
+              : isEnded
+                ? 'Repeat Schedule Ended'
+                : repeatStats?.isSkippedToday
+                  ? 'Skipped Today'
+                  : isOffDayToday
+                    ? 'Not Scheduled Today'
+                    : 'Pending Today'
             : goal.completed
               ? 'Completed'
               : 'Pending';
@@ -417,7 +532,15 @@ export default function GoalDetailsScreen() {
                     },
                   )}`
                 : 'Completed for today.'
-              : 'Complete today to log it on your calendar and streak.'
+              : isEnded
+                ? 'This repeat goal has reached its configured end. You can still review or edit past dates below.'
+                : repeatStats?.isSkippedToday
+                  ? 'Marked as skipped for today. Your goal streak is preserved.'
+                  : isOffDayToday
+                    ? repeatStats?.nextScheduledDateKey
+                      ? `Next scheduled: ${formatDateKeyLabel(repeatStats.nextScheduledDateKey, now)}. You can still log it early if needed.`
+                      : 'Not scheduled for today. You can still log it early if needed.'
+                    : 'Complete today to log it on your calendar and streak.'
             : goal.completed
               ? sortedHistory[0]
                 ? `Completed on ${sortedHistory[0].date.toLocaleString(
@@ -439,7 +562,9 @@ export default function GoalDetailsScreen() {
           const buttonLabel = goal.isRecurring
             ? goal.completed
               ? 'Mark Pending Today'
-              : 'Complete Today'
+              : isOffDayToday || isEnded
+                ? 'Log Completion Today'
+                : 'Complete Today'
             : goal.completed
               ? 'Mark as Pending'
               : 'Mark as Completed';
@@ -517,12 +642,25 @@ export default function GoalDetailsScreen() {
           const isPausedByCompletion = Boolean(
             isEnabled && !goal.isRecurring && goal.completed,
           );
+          const isPausedByRepeatEnd = Boolean(
+            isEnabled && goal.isRecurring && repeatStats?.hasEnded,
+          );
           const expired = Boolean(
-            isEnabled && !isPausedByCompletion && isReminderExpired(reminder),
+            isEnabled &&
+              !isPausedByCompletion &&
+              !isPausedByRepeatEnd &&
+              !reminder?.matchRepeatSchedule &&
+              isReminderExpired(reminder),
           );
           const nextDate =
-            isEnabled && !isPausedByCompletion && !expired
-              ? getNextReminderDate(reminder)
+            isEnabled &&
+            !isPausedByCompletion &&
+            !isPausedByRepeatEnd &&
+            !expired
+              ? getNextReminderDate(reminder, now, {
+                  repeatConfig: repeatStats?.config,
+                  hasEnded: repeatStats?.hasEnded,
+                })
               : null;
 
           const nextText = nextDate
@@ -541,7 +679,10 @@ export default function GoalDetailsScreen() {
                     <View
                       style={[
                         styles.reminderIconWrap,
-                        isEnabled && !expired && !isPausedByCompletion
+                        isEnabled &&
+                        !expired &&
+                        !isPausedByCompletion &&
+                        !isPausedByRepeatEnd
                           ? styles.reminderIconActive
                           : styles.reminderIconInactive,
                       ]}>
@@ -553,7 +694,10 @@ export default function GoalDetailsScreen() {
                         }
                         size={20}
                         color={
-                          isEnabled && !expired && !isPausedByCompletion
+                          isEnabled &&
+                          !expired &&
+                          !isPausedByCompletion &&
+                          !isPausedByRepeatEnd
                             ? theme.colors.primaryGlow
                             : theme.colors.textMuted
                         }
@@ -562,7 +706,12 @@ export default function GoalDetailsScreen() {
                     <View style={styles.reminderTextCol}>
                       <Text style={styles.reminderTitle}>
                         {isEnabled
-                          ? formatReminderSummary(reminder)
+                          ? formatReminderSummary(
+                              reminder,
+                              now,
+                              repeatStats?.config,
+                              weekendDays,
+                            )
                           : 'No Reminder Set'}
                       </Text>
                       <Text style={styles.reminderSubtitle}>
@@ -570,11 +719,13 @@ export default function GoalDetailsScreen() {
                           ? 'Add a reminder to receive notifications for this goal.'
                           : isPausedByCompletion
                             ? 'Paused because this goal is completed.'
-                            : expired
-                              ? 'This one-time reminder has already passed.'
-                              : nextText
-                                ? `Next alert: ${nextText}`
-                                : 'Scheduled'}
+                            : isPausedByRepeatEnd
+                              ? 'Paused because the repeat schedule has ended.'
+                              : expired
+                                ? 'This one-time reminder has already passed.'
+                                : nextText
+                                  ? `Next alert: ${nextText}`
+                                  : 'Scheduled'}
                       </Text>
                     </View>
                   </View>
@@ -648,8 +799,45 @@ export default function GoalDetailsScreen() {
               </View>
             </View>
 
-            {/* Completion Calendar (Single-goal monthly view) */}
-            <CompletionCalendar completedDates={completedDates} />
+            {/* Per-Goal Repeat Consistency Metrics */}
+            {goal.isRecurring && repeatStats && (
+              <View style={styles.consistencyRow}>
+                <View style={styles.consistencyCard}>
+                  <Text style={styles.consistencyValue}>
+                    {repeatStats.currentGoalStreak}
+                  </Text>
+                  <Text style={styles.consistencyLabel}>Goal Streak</Text>
+                </View>
+                <View style={styles.consistencyCard}>
+                  <Text style={styles.consistencyValue}>
+                    {repeatStats.bestGoalStreak}
+                  </Text>
+                  <Text style={styles.consistencyLabel}>Best Streak</Text>
+                </View>
+                <View style={styles.consistencyCard}>
+                  <Text
+                    style={[
+                      styles.consistencyValue,
+                      { color: theme.colors.successGlow },
+                    ]}>
+                    {repeatStats.adherencePercent}%
+                  </Text>
+                  <Text style={styles.consistencyLabel}>
+                    Adherence ({repeatStats.completedScheduledCount}/
+                    {repeatStats.scheduledSoFarCount})
+                  </Text>
+                </View>
+              </View>
+            )}
+
+            {/* Completion Calendar (Single-goal monthly view with past-day toggling) */}
+            <CompletionCalendar
+              completedDates={completedDates}
+              repeatConfig={repeatStats?.config ?? null}
+              skippedDates={goal.skippedDates}
+              onToggleDateCompletion={handleToggleDateCompletion}
+              onToggleDateSkip={goal.isRecurring ? handleToggleDateSkip : undefined}
+            />
 
             {/* History Log Section */}
             <View style={styles.logsHeaderRow}>
@@ -901,6 +1089,68 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   creationDate: {
     fontSize: theme.fonts.size.xs,
     color: theme.colors.textMuted,
+  },
+  repeatInfoStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    backgroundColor: `${theme.colors.secondary}12`,
+    borderWidth: 1,
+    borderColor: `${theme.colors.secondaryGlow}45`,
+    borderRadius: theme.radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 14,
+  },
+  repeatInfoLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  repeatInfoSummary: {
+    fontSize: theme.fonts.size.xs,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.text,
+  },
+  repeatInfoSub: {
+    fontSize: 11,
+    color: theme.colors.secondaryGlow,
+    marginTop: 2,
+  },
+  repeatInfoEdit: {
+    fontSize: theme.fonts.size.xs,
+    fontWeight: theme.fonts.weight.bold,
+    color: theme.colors.secondaryGlow,
+  },
+  consistencyRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 16,
+  },
+  consistencyCard: {
+    flex: 1,
+    backgroundColor: theme.colors.card,
+    borderRadius: theme.radius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    ...theme.shadows.subtle,
+  },
+  consistencyValue: {
+    fontSize: theme.fonts.size.xl,
+    fontWeight: theme.fonts.weight.black,
+    color: theme.colors.secondaryGlow,
+  },
+  consistencyLabel: {
+    fontSize: 10,
+    fontWeight: theme.fonts.weight.semibold,
+    color: theme.colors.textSecondary,
+    marginTop: 3,
+    textAlign: 'center',
   },
   sectionTitle: {
     fontSize: theme.fonts.size.lg,

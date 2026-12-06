@@ -5,15 +5,21 @@ import * as Sharing from 'expo-sharing';
 import type { Category, Goal } from '../context/GoalContext';
 import type { ThemePreference } from '../context/ThemeContext';
 import type { GoalReminder, ReminderFrequency } from '../types/reminder';
+import type { RepeatConfig } from '../types/repeat';
 import {
   CategoryIconType,
   isEmojiIcon,
   normalizeHexColor,
 } from './categoryAppearance';
-import { parseValidDate, toLocalDateKey } from './dateUtils';
+import { parseDateKeyParts, parseValidDate, toLocalDateKey } from './dateUtils';
+import {
+  DEFAULT_WEEKEND_DAYS,
+  normalizeRepeatConfig,
+  normalizeWeekendDays,
+} from './repeatSchedule';
 
 export const BACKUP_FORMAT_ID = 'goal-management-backup';
-export const BACKUP_SCHEMA_VERSION = 1;
+export const BACKUP_SCHEMA_VERSION = 2;
 
 const VALID_PRIORITIES = new Set<Goal['priority']>(['low', 'medium', 'high']);
 const VALID_FREQUENCIES = new Set<ReminderFrequency>([
@@ -34,6 +40,7 @@ export interface GoalBackupPayload {
     categories: Category[];
     longestStreak: number;
     themePreference?: ThemePreference;
+    weekendDays?: number[];
   };
 }
 
@@ -102,6 +109,7 @@ function stripEphemeralReminderFields(reminder?: GoalReminder): GoalReminder | u
     ...(reminder.dateKey ? { dateKey: reminder.dateKey } : {}),
     ...(reminder.weekdays?.length ? { weekdays: [...reminder.weekdays] } : {}),
     ...(typeof reminder.monthDay === 'number' ? { monthDay: reminder.monthDay } : {}),
+    ...(reminder.matchRepeatSchedule ? { matchRepeatSchedule: true } : {}),
     ...(reminder.note?.trim() ? { note: reminder.note.trim() } : {}),
   };
 }
@@ -112,6 +120,7 @@ export function createBackupPayload(params: {
   longestStreak: number;
   appVersion: string;
   themePreference?: ThemePreference;
+  weekendDays?: number[];
 }): string {
   const sanitizedGoals: Goal[] = params.goals.map((goal) => ({
     ...goal,
@@ -128,6 +137,7 @@ export function createBackupPayload(params: {
       categories: params.categories,
       longestStreak: Math.max(0, Math.floor(params.longestStreak)),
       ...(params.themePreference ? { themePreference: params.themePreference } : {}),
+      ...(params.weekendDays ? { weekendDays: normalizeWeekendDays(params.weekendDays) } : {}),
     },
   };
 
@@ -218,6 +228,8 @@ function sanitizeReminder(raw: unknown): GoalReminder | undefined {
       ? item.monthDay
       : undefined;
 
+  const matchRepeatSchedule = item.matchRepeatSchedule === true ? true : undefined;
+
   const note =
     typeof item.note === 'string' && item.note.trim()
       ? item.note.trim()
@@ -231,6 +243,7 @@ function sanitizeReminder(raw: unknown): GoalReminder | undefined {
     ...(dateKey ? { dateKey } : {}),
     ...(weekdays?.length ? { weekdays } : {}),
     ...(monthDay !== undefined ? { monthDay } : {}),
+    ...(matchRepeatSchedule ? { matchRepeatSchedule } : {}),
     ...(note ? { note } : {}),
     notificationIds: [],
   };
@@ -280,6 +293,24 @@ function sanitizeGoal(
     item.hasRecurringHistory || isRecurring || completedDates.length > 1,
   );
 
+  const repeatConfig =
+    isRecurring && item.repeatConfig && typeof item.repeatConfig === 'object'
+      ? normalizeRepeatConfig(
+          item.repeatConfig as Partial<RepeatConfig>,
+          parsedCreated ?? new Date(),
+        )
+      : undefined;
+
+  const skippedDates = Array.isArray(item.skippedDates)
+    ? Array.from(
+        new Set(
+          item.skippedDates.filter(
+            (d): d is string => typeof d === 'string' && parseDateKeyParts(d) !== null,
+          ),
+        ),
+      ).sort()
+    : undefined;
+
   return {
     id,
     title,
@@ -291,6 +322,8 @@ function sanitizeGoal(
     isRecurring,
     hasRecurringHistory,
     completedDates,
+    ...(repeatConfig ? { repeatConfig } : {}),
+    ...(skippedDates?.length ? { skippedDates } : {}),
     reminder: sanitizeReminder(item.reminder),
   };
 }
@@ -384,6 +417,14 @@ export function parseAndValidateBackup(rawText: string): ParseBackupResult {
       ? data.themePreference
       : undefined;
 
+  const weekendDays = Array.isArray(data.weekendDays)
+    ? normalizeWeekendDays(
+        data.weekendDays.filter(
+          (d): d is number => typeof d === 'number' && Number.isInteger(d),
+        ),
+      )
+    : undefined;
+
   const exportedAt =
     typeof root.exportedAt === 'string' && parseValidDate(root.exportedAt)
       ? parseValidDate(root.exportedAt)!.toISOString()
@@ -404,6 +445,7 @@ export function parseAndValidateBackup(rawText: string): ParseBackupResult {
       categories,
       longestStreak,
       ...(themePreference ? { themePreference } : {}),
+      ...(weekendDays ? { weekendDays } : { weekendDays: DEFAULT_WEEKEND_DAYS }),
     },
   };
 

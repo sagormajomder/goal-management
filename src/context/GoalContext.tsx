@@ -3,6 +3,9 @@ import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   collectCompletedDateKeys,
+  computeLongestStreakFromDateKeys,
+  dateKeyToLocalDate,
+  parseDateKeyParts,
   parseValidDate,
   toLocalDateKey,
 } from '../utils/dateUtils';
@@ -12,6 +15,14 @@ import {
   normalizeHexColor,
 } from '../utils/categoryAppearance';
 import { GoalReminder } from '../types/reminder';
+import { RepeatConfig } from '../types/repeat';
+import {
+  computeGoalRepeatStats,
+  createDefaultRepeatConfig,
+  DEFAULT_WEEKEND_DAYS,
+  normalizeRepeatConfig,
+  normalizeWeekendDays,
+} from '../utils/repeatSchedule';
 import type { GoalBackupPayload } from '../utils/dataBackup';
 import { createDefaultGoals } from '../data/defaultGoals';
 import {
@@ -34,12 +45,14 @@ export interface Goal {
   id: string;
   title: string;
   description: string;
-  completed: boolean; // For standard: toggled. For recurring: dynamically calculated as "completed today"
+  completed: boolean; // For standard: toggled. For repeat: dynamically calculated as "completed today"
   priority: 'low' | 'medium' | 'high';
   category: string; // ID of the Category
   createdAt: string;
-  isRecurring: boolean;
+  isRecurring: boolean; // Kept for storage & backup backwards compatibility (labeled "Repeat" in UI)
   hasRecurringHistory?: boolean;
+  repeatConfig?: RepeatConfig;
+  skippedDates?: string[]; // YYYY-MM-DD local date keys for skipped repeat occurrences
   completedDates: string[]; // ISO timestamps of completions
   reminder?: GoalReminder;
 }
@@ -62,9 +75,11 @@ export interface ImportDataResult {
 interface GoalContextType {
   goals: Goal[];
   categories: Category[];
+  weekendDays: number[];
   currentStreak: number;
   longestStreak: number;
   loading: boolean;
+  setWeekendDays: (days: number[]) => Promise<void>;
   addGoal: (
     title: string,
     description: string,
@@ -72,6 +87,7 @@ interface GoalContextType {
     categoryId: string,
     isRecurring: boolean,
     reminder?: GoalReminder,
+    repeatConfig?: RepeatConfig,
   ) => Promise<GoalMutationResult>;
   editGoal: (
     id: string,
@@ -81,9 +97,16 @@ interface GoalContextType {
     categoryId: string,
     isRecurring: boolean,
     reminder?: GoalReminder,
+    repeatConfig?: RepeatConfig,
   ) => Promise<GoalMutationResult | undefined>;
   deleteGoal: (id: string) => Promise<void>;
   toggleComplete: (id: string) => Promise<void>;
+  setGoalCompletionForDate: (
+    id: string,
+    dateKey: string,
+    completed: boolean,
+  ) => Promise<void>;
+  toggleGoalSkipDate: (id: string, dateKey: string) => Promise<void>;
   deleteRecurringCompletion: (id: string, completionIndex: number) => Promise<void>;
   addCategory: (
     label: string,
@@ -112,6 +135,7 @@ const CATEGORIES_STORAGE_KEY = '@categories_app_data';
 const STREAK_STORAGE_KEY = '@longest_streak_val_v2';
 const DEFAULT_GOALS_SEEDED_KEY = '@default_goals_seeded_v1';
 const INSTALL_DATE_KEY = '@app_install_date_v1';
+const WEEKEND_DAYS_STORAGE_KEY = '@weekend_days_v1';
 
 // Get local date string YYYY-MM-DD safely
 const getLocalDateString = (isoString?: string): string | null => {
@@ -152,6 +176,7 @@ const DEFAULT_CATEGORIES: Category[] = [
 export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [goals, setGoals] = useState<Goal[]>([]);
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
+  const [weekendDays, setWeekendDaysState] = useState<number[]>(DEFAULT_WEEKEND_DAYS);
   const [currentStreak, setCurrentStreak] = useState<number>(0);
   const [longestStreak, setLongestStreak] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
@@ -179,13 +204,20 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
           storedLongest,
           hasSeededDefaults,
           storedInstallDate,
+          storedWeekendDays,
         ] = await Promise.all([
           AsyncStorage.getItem(GOALS_STORAGE_KEY),
           AsyncStorage.getItem(CATEGORIES_STORAGE_KEY),
           AsyncStorage.getItem(STREAK_STORAGE_KEY),
           AsyncStorage.getItem(DEFAULT_GOALS_SEEDED_KEY),
           AsyncStorage.getItem(INSTALL_DATE_KEY),
+          AsyncStorage.getItem(WEEKEND_DAYS_STORAGE_KEY),
         ]);
+
+        const parsedWeekendDays = safeParseArray<number>(storedWeekendDays);
+        if (parsedWeekendDays !== null) {
+          setWeekendDaysState(normalizeWeekendDays(parsedWeekendDays));
+        }
 
         const parsedCategories = safeParseArray<Category>(storedCategories);
         if (parsedCategories && parsedCategories.length > 0) {
@@ -267,6 +299,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
+    const historicalBest = computeLongestStreakFromDateKeys(completedDates);
     const todayStr = toLocalDateKey(new Date());
     
     const yesterday = new Date();
@@ -276,35 +309,33 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const hasCompletedToday = completedDates.has(todayStr);
     const hasCompletedYesterday = completedDates.has(yesterdayStr);
 
-    if (!hasCompletedToday && !hasCompletedYesterday) {
-      setCurrentStreak(0);
-      return;
-    }
-
     let streakCount = 0;
-    const checkDate = new Date();
-    
-    if (!hasCompletedToday && hasCompletedYesterday) {
-      checkDate.setDate(checkDate.getDate() - 1);
-    }
+    if (hasCompletedToday || hasCompletedYesterday) {
+      const checkDate = new Date();
 
-    while (true) {
-      const checkStr = toLocalDateKey(checkDate);
-      if (completedDates.has(checkStr)) {
-        streakCount++;
+      if (!hasCompletedToday && hasCompletedYesterday) {
         checkDate.setDate(checkDate.getDate() - 1);
-      } else {
-        break;
+      }
+
+      while (true) {
+        const checkStr = toLocalDateKey(checkDate);
+        if (completedDates.has(checkStr)) {
+          streakCount++;
+          checkDate.setDate(checkDate.getDate() - 1);
+        } else {
+          break;
+        }
       }
     }
 
     setCurrentStreak(streakCount);
 
     const bestMax = Math.max(currentMaxLongest, longestStreakRef.current);
-    if (streakCount > bestMax) {
-      longestStreakRef.current = streakCount;
-      setLongestStreak(streakCount);
-      AsyncStorage.setItem(STREAK_STORAGE_KEY, streakCount.toString()).catch(() => {});
+    const candidateLongest = Math.max(streakCount, historicalBest);
+    if (candidateLongest > bestMax) {
+      longestStreakRef.current = candidateLongest;
+      setLongestStreak(candidateLongest);
+      AsyncStorage.setItem(STREAK_STORAGE_KEY, candidateLongest.toString()).catch(() => {});
     }
   };
 
@@ -360,6 +391,45 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   };
 
+  const syncGoalReminderAfterProgressChange = async (goal: Goal): Promise<Goal> => {
+    if (!goal.isRecurring) {
+      return syncOneTimeGoalReminder(goal);
+    }
+
+    if (!goal.reminder?.enabled) return goal;
+
+    const todayStr = toLocalDateKey(new Date());
+    const stats = computeGoalRepeatStats(goal, todayStr);
+    const shouldPause = Boolean(stats?.hasEnded);
+
+    if (shouldPause && goal.reminder.notificationIds?.length) {
+      await cancelGoalNotificationsAsync(goal.reminder.notificationIds);
+      return {
+        ...goal,
+        reminder: {
+          ...goal.reminder,
+          notificationIds: [],
+        },
+      };
+    }
+
+    if (!shouldPause && (!goal.reminder.notificationIds || goal.reminder.notificationIds.length === 0)) {
+      const result = await scheduleGoalNotificationsAsync(
+        goal,
+        getCategoryLabel(goal.category),
+      );
+      return {
+        ...goal,
+        reminder: {
+          ...goal.reminder,
+          notificationIds: result.notificationIds,
+        },
+      };
+    }
+
+    return goal;
+  };
+
   const addGoal = async (
     title: string,
     description: string,
@@ -367,7 +437,13 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     categoryId: string,
     isRecurring: boolean,
     reminder?: GoalReminder,
+    repeatConfig?: RepeatConfig,
   ): Promise<GoalMutationResult> => {
+    const now = new Date();
+    const resolvedRepeatConfig = isRecurring
+      ? normalizeRepeatConfig(repeatConfig ?? createDefaultRepeatConfig(now), now)
+      : undefined;
+
     const baseGoal: Goal = {
       id: createUniqueId(),
       title: title.trim(),
@@ -375,9 +451,10 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       completed: false,
       priority,
       category: categoryId,
-      createdAt: new Date().toISOString(),
+      createdAt: now.toISOString(),
       isRecurring,
       hasRecurringHistory: isRecurring,
+      ...(resolvedRepeatConfig ? { repeatConfig: resolvedRepeatConfig } : {}),
       completedDates: [],
       reminder: sanitizeReminder(reminder),
     };
@@ -412,6 +489,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     categoryId: string,
     isRecurring: boolean,
     reminder?: GoalReminder,
+    repeatConfig?: RepeatConfig,
   ): Promise<GoalMutationResult | undefined> => {
     const existingGoal = goalsRef.current.find(goal => goal.id === id);
     if (!existingGoal) return undefined;
@@ -428,7 +506,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     );
 
     if (!wasRecurring && isRecurring) {
-      // Converted standard to recurring: preserve existing completion timestamps
+      // Converted standard to repeat: preserve existing completion timestamps
       completedDates =
         existingGoal.completed && completedDates.length === 0
           ? [new Date().toISOString()]
@@ -440,6 +518,14 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ? completedDates.some(d => getLocalDateString(d) === todayStr)
       : existingGoal.completed;
 
+    const anchorDate = parseValidDate(existingGoal.createdAt) ?? new Date();
+    const resolvedRepeatConfig = isRecurring
+      ? normalizeRepeatConfig(
+          repeatConfig ?? existingGoal.repeatConfig ?? createDefaultRepeatConfig(anchorDate),
+          anchorDate,
+        )
+      : existingGoal.repeatConfig;
+
     const cleanReminder = sanitizeReminder(reminder);
     let updatedGoal: Goal = {
       ...existingGoal,
@@ -449,6 +535,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       category: categoryId,
       isRecurring,
       hasRecurringHistory,
+      ...(resolvedRepeatConfig ? { repeatConfig: resolvedRepeatConfig } : {}),
       completedDates,
       completed: doneToday,
       reminder: cleanReminder,
@@ -493,6 +580,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const updatedGoals = goalsRef.current.map(goal => {
       if (goal.id === id) {
         let completedDates = goal.completedDates || [];
+        let skippedDates = goal.skippedDates;
         let nextCompleted = !goal.completed;
 
         if (goal.isRecurring) {
@@ -501,12 +589,15 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
             completedDates = completedDates.filter(d => getLocalDateString(d) !== todayStr);
             nextCompleted = false;
           } else {
-            // Complete today: add current timestamp
+            // Complete today: add current timestamp and clear any skip for today
             completedDates = [...completedDates, new Date().toISOString()];
+            if (todayStr && skippedDates?.includes(todayStr)) {
+              skippedDates = skippedDates.filter(d => d !== todayStr);
+            }
             nextCompleted = true;
           }
         } else if (goal.hasRecurringHistory || completedDates.length > 1) {
-          // Converted back to standard from recurring: preserve past history
+          // Converted back to standard from repeat: preserve past history
           if (nextCompleted) {
             completedDates = [...completedDates, new Date().toISOString()];
           } else {
@@ -521,15 +612,15 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ...goal,
           completed: nextCompleted,
           completedDates,
+          ...(skippedDates ? { skippedDates } : {}),
         };
         return updatedTarget;
       }
       return goal;
     });
 
-    // For one-time goals, cancel pending notifications when completed and reschedule if reopened
-    if (updatedTarget && !(updatedTarget as Goal).isRecurring) {
-      const syncedGoal = await syncOneTimeGoalReminder(updatedTarget as Goal);
+    if (updatedTarget) {
+      const syncedGoal = await syncGoalReminderAfterProgressChange(updatedTarget as Goal);
       if (syncedGoal !== updatedTarget) {
         await updateGoalsState(
           updatedGoals.map(g => (g.id === id ? syncedGoal : g)),
@@ -537,6 +628,113 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
     }
+
+    await updateGoalsState(updatedGoals);
+  };
+
+  // Mark or unmark any past/current local dateKey (YYYY-MM-DD) for a Repeat goal
+  const setGoalCompletionForDate = async (
+    id: string,
+    dateKey: string,
+    completed: boolean,
+  ) => {
+    if (!parseDateKeyParts(dateKey)) return;
+    const todayStr = toLocalDateKey(new Date());
+    if (dateKey > todayStr) return;
+
+    const targetGoal = goalsRef.current.find(g => g.id === id);
+    if (!targetGoal) return;
+
+    let updatedTarget: Goal | null = null;
+    const updatedGoals = goalsRef.current.map(goal => {
+      if (goal.id !== id) return goal;
+
+      const prevDates = goal.completedDates || [];
+      let nextDates: string[];
+      let nextSkipped = goal.skippedDates;
+
+      if (completed) {
+        const alreadyHasDate = prevDates.some(d => getLocalDateString(d) === dateKey);
+        if (alreadyHasDate) {
+          nextDates = prevDates;
+        } else {
+          const timestamp =
+            dateKey === todayStr
+              ? new Date().toISOString()
+              : (dateKeyToLocalDate(dateKey, 12, 0)?.toISOString() ?? new Date().toISOString());
+          nextDates = [...prevDates, timestamp];
+        }
+        if (nextSkipped?.includes(dateKey)) {
+          nextSkipped = nextSkipped.filter(d => d !== dateKey);
+        }
+      } else {
+        nextDates = prevDates.filter(d => getLocalDateString(d) !== dateKey);
+      }
+
+      const doneToday = goal.isRecurring
+        ? nextDates.some(d => getLocalDateString(d) === todayStr)
+        : goal.hasRecurringHistory && dateKey === todayStr
+          ? completed
+          : goal.completed;
+
+      updatedTarget = {
+        ...goal,
+        completedDates: nextDates,
+        completed: doneToday,
+        ...(nextSkipped ? { skippedDates: nextSkipped } : {}),
+      };
+      return updatedTarget;
+    });
+
+    if (updatedTarget) {
+      const syncedGoal = await syncGoalReminderAfterProgressChange(updatedTarget as Goal);
+      if (syncedGoal !== updatedTarget) {
+        await updateGoalsState(
+          updatedGoals.map(g => (g.id === id ? syncedGoal : g)),
+        );
+        return;
+      }
+    }
+
+    await updateGoalsState(updatedGoals);
+  };
+
+  // Toggle skipped/rest status for a past or today scheduled dateKey
+  const toggleGoalSkipDate = async (id: string, dateKey: string) => {
+    if (!parseDateKeyParts(dateKey)) return;
+    const todayStr = toLocalDateKey(new Date());
+    if (dateKey > todayStr) return;
+
+    const targetGoal = goalsRef.current.find(g => g.id === id);
+    if (!targetGoal) return;
+
+    const updatedGoals = goalsRef.current.map(goal => {
+      if (goal.id !== id) return goal;
+      const existingSkipped = goal.skippedDates ?? [];
+      const isCurrentlySkipped = existingSkipped.includes(dateKey);
+
+      if (isCurrentlySkipped) {
+        return {
+          ...goal,
+          skippedDates: existingSkipped.filter(d => d !== dateKey),
+        };
+      }
+
+      // Skipping a day removes any completion logged on that date
+      const nextCompletedDates = (goal.completedDates ?? []).filter(
+        d => getLocalDateString(d) !== dateKey,
+      );
+      const doneToday = goal.isRecurring
+        ? nextCompletedDates.some(d => getLocalDateString(d) === todayStr)
+        : goal.completed;
+
+      return {
+        ...goal,
+        completedDates: nextCompletedDates,
+        completed: doneToday,
+        skippedDates: [...existingSkipped, dateKey].sort(),
+      };
+    });
 
     await updateGoalsState(updatedGoals);
   };
@@ -575,17 +773,16 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return goal;
     });
 
-    if (
-      updatedTarget &&
-      !(updatedTarget as Goal).isRecurring &&
-      (updatedTarget as Goal).completed !== previousGoal.completed
-    ) {
-      const syncedGoal = await syncOneTimeGoalReminder(updatedTarget as Goal);
-      if (syncedGoal !== updatedTarget) {
-        await updateGoalsState(
-          updatedGoals.map(g => (g.id === id ? syncedGoal : g)),
-        );
-        return;
+    if (updatedTarget) {
+      const target = updatedTarget as Goal;
+      if (target.isRecurring || target.completed !== previousGoal.completed) {
+        const syncedGoal = await syncGoalReminderAfterProgressChange(target);
+        if (syncedGoal !== target) {
+          await updateGoalsState(
+            updatedGoals.map(g => (g.id === id ? syncedGoal : g)),
+          );
+          return;
+        }
       }
     }
 
@@ -785,11 +982,22 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     longestStreakRef.current = nextLongest;
     setLongestStreak(nextLongest);
 
+    const nextWeekendDays =
+      mode === 'replace' && payload.data.weekendDays
+        ? normalizeWeekendDays(payload.data.weekendDays)
+        : undefined;
+    if (nextWeekendDays) {
+      setWeekendDaysState(nextWeekendDays);
+    }
+
     await AsyncStorage.multiSet([
       [CATEGORIES_STORAGE_KEY, JSON.stringify(nextCategories)],
       [GOALS_STORAGE_KEY, JSON.stringify(nextGoals)],
       [STREAK_STORAGE_KEY, nextLongest.toString()],
       [DEFAULT_GOALS_SEEDED_KEY, 'true'],
+      ...(nextWeekendDays
+        ? [[WEEKEND_DAYS_STORAGE_KEY, JSON.stringify(nextWeekendDays)] as [string, string]]
+        : []),
     ]);
 
     calculateStreak(nextGoals, nextLongest);
@@ -803,17 +1011,27 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   };
 
+  const setWeekendDays = async (days: number[]) => {
+    const normalized = normalizeWeekendDays(days);
+    setWeekendDaysState(normalized);
+    await AsyncStorage.setItem(WEEKEND_DAYS_STORAGE_KEY, JSON.stringify(normalized));
+  };
+
   return (
     <GoalContext.Provider value={{
       goals,
       categories,
+      weekendDays,
       currentStreak,
       longestStreak,
       loading,
+      setWeekendDays,
       addGoal,
       editGoal,
       deleteGoal,
       toggleComplete,
+      setGoalCompletionForDate,
+      toggleGoalSkipDate,
       deleteRecurringCompletion,
       addCategory,
       editCategory,

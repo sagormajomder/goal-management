@@ -15,17 +15,23 @@ import { Goal, useGoals } from '../../context/GoalContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useTheme } from '../../context/ThemeContext';
 import { ensureVisibleOnSurface } from '../../utils/categoryAppearance';
-import { parseValidDate } from '../../utils/dateUtils';
+import { parseValidDate, toLocalDateKey } from '../../utils/dateUtils';
 import {
+  formatDateKeyLabel,
   formatReminderCompact,
   isReminderExpired,
 } from '../../utils/reminderFormatting';
+import {
+  computeGoalRepeatStats,
+  formatRepeatCompact,
+} from '../../utils/repeatSchedule';
 
 type FilterType = 'all' | 'pending' | 'completed';
+type GoalTypeFilter = 'all' | 'normal' | 'repeat';
 type SortType = 'newest' | 'priority';
 
 export default function AllGoalsScreen() {
-  const { goals, toggleComplete, deleteGoal, categories } = useGoals();
+  const { goals, toggleComplete, deleteGoal, categories, weekendDays } = useGoals();
   const { showNotification, showToast } = useNotification();
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
@@ -33,6 +39,7 @@ export default function AllGoalsScreen() {
 
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterType>('all');
+  const [typeFilter, setTypeFilter] = useState<GoalTypeFilter>('all');
   const [sortBy, setSortBy] = useState<SortType>('newest');
 
   // Handle deletions
@@ -71,6 +78,18 @@ export default function AllGoalsScreen() {
     [categories],
   );
 
+  const todayKey = toLocalDateKey(new Date());
+
+  const repeatStatsByGoalId = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof computeGoalRepeatStats>>();
+    for (const goal of goals) {
+      if (goal.isRecurring) {
+        map.set(goal.id, computeGoalRepeatStats(goal, todayKey));
+      }
+    }
+    return map;
+  }, [goals, todayKey]);
+
   // Filter & Sort goals
   const processedGoals = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -82,10 +101,26 @@ export default function AllGoalsScreen() {
           !query ||
           goal.title.toLowerCase().includes(query) ||
           goal.description.toLowerCase().includes(query);
+        if (!matchesSearch) return false;
 
-        if (filter === 'completed') return matchesSearch && goal.completed;
-        if (filter === 'pending') return matchesSearch && !goal.completed;
-        return matchesSearch;
+        if (typeFilter === 'normal' && goal.isRecurring) return false;
+        if (typeFilter === 'repeat' && !goal.isRecurring) return false;
+
+        const stats = goal.isRecurring
+          ? repeatStatsByGoalId.get(goal.id)
+          : undefined;
+
+        if (filter === 'completed') {
+          return goal.isRecurring
+            ? Boolean(goal.completed || stats?.hasEnded)
+            : goal.completed;
+        }
+        if (filter === 'pending') {
+          return goal.isRecurring
+            ? Boolean(!goal.completed && stats?.isScheduledToday && !stats?.isSkippedToday)
+            : !goal.completed;
+        }
+        return true;
       })
       .sort((a, b) => {
         if (sortBy === 'newest') {
@@ -95,7 +130,7 @@ export default function AllGoalsScreen() {
         }
         return priorityWeight[b.priority] - priorityWeight[a.priority];
       });
-  }, [goals, search, filter, sortBy]);
+  }, [goals, search, filter, typeFilter, sortBy, repeatStatsByGoalId]);
 
   // Render Goal Card
   const renderGoalItem = ({ item }: { item: Goal }) => {
@@ -115,6 +150,9 @@ export default function AllGoalsScreen() {
     const singleLineDesc = item.description
       ? item.description.replace(/\s+/g, ' ').trim()
       : '';
+    const repeatStats = item.isRecurring
+      ? repeatStatsByGoalId.get(item.id)
+      : undefined;
 
     return (
       <View
@@ -235,25 +273,50 @@ export default function AllGoalsScreen() {
                       styles.recurringBadge,
                       {
                         backgroundColor: theme.colors.surfaceSubtle,
-                        borderColor: theme.colors.borderGlow,
+                        borderColor: repeatStats?.hasEnded
+                          ? theme.colors.border
+                          : theme.colors.borderGlow,
                       },
                     ]}>
                     <Text
                       style={[
                         styles.recurringBadgeText,
-                        { color: theme.colors.textSecondary },
+                        {
+                          color: repeatStats?.hasEnded
+                            ? theme.colors.textMuted
+                            : theme.colors.textSecondary,
+                        },
                       ]}>
-                      Recurring 🔄
+                      {repeatStats
+                        ? repeatStats.hasEnded
+                          ? 'Repeat • Ended'
+                          : `Repeat • ${formatRepeatCompact(repeatStats.config, weekendDays)}`
+                        : 'Repeat 🔄'}
                     </Text>
                   </View>
                 )}
+
+                {item.isRecurring &&
+                  repeatStats &&
+                  !repeatStats.hasEnded &&
+                  !repeatStats.isScheduledToday &&
+                  !item.completed &&
+                  repeatStats.nextScheduledDateKey && (
+                    <View style={styles.nextScheduleBadge}>
+                      <Text style={styles.nextScheduleBadgeText}>
+                        Next: {formatDateKeyLabel(repeatStats.nextScheduledDateKey)}
+                      </Text>
+                    </View>
+                  )}
 
                 {item.reminder?.enabled && (
                   <View
                     style={[
                       styles.reminderBadge,
-                      (item.completed && !item.isRecurring) ||
-                      isReminderExpired(item.reminder)
+                      ((item.completed && !item.isRecurring) ||
+                        repeatStats?.hasEnded ||
+                        (!item.reminder.matchRepeatSchedule &&
+                          isReminderExpired(item.reminder)))
                         ? styles.reminderBadgeMuted
                         : null,
                     ]}>
@@ -262,7 +325,9 @@ export default function AllGoalsScreen() {
                       size={11}
                       color={
                         (item.completed && !item.isRecurring) ||
-                        isReminderExpired(item.reminder)
+                        repeatStats?.hasEnded ||
+                        (!item.reminder.matchRepeatSchedule &&
+                          isReminderExpired(item.reminder))
                           ? theme.colors.textMuted
                           : theme.colors.primaryGlow
                       }
@@ -271,11 +336,18 @@ export default function AllGoalsScreen() {
                       style={[
                         styles.reminderBadgeText,
                         ((item.completed && !item.isRecurring) ||
-                          isReminderExpired(item.reminder)) &&
+                          repeatStats?.hasEnded ||
+                          (!item.reminder.matchRepeatSchedule &&
+                            isReminderExpired(item.reminder))) &&
                           styles.reminderBadgeTextMuted,
                       ]}
                       numberOfLines={1}>
-                      {formatReminderCompact(item.reminder)}
+                      {formatReminderCompact(
+                        item.reminder,
+                        new Date(),
+                        repeatStats?.config,
+                        weekendDays,
+                      )}
                     </Text>
                   </View>
                 )}
@@ -367,23 +439,51 @@ export default function AllGoalsScreen() {
         })}
       </View>
 
-      {/* Sorting Control */}
-      <View style={styles.sortContainer}>
-        <Text style={styles.sortLabel}>Sort by:</Text>
-        <Pressable
-          onPress={() => setSortBy(sortBy === 'newest' ? 'priority' : 'newest')}
-          style={styles.sortButton}>
-          <Ionicons
-            name={
-              sortBy === 'newest' ? 'calendar-outline' : 'trending-up-outline'
-            }
-            size={14}
-            color={theme.colors.primaryGlow}
-          />
-          <Text style={styles.sortButtonText}>
-            {sortBy === 'newest' ? 'Newest' : 'Priority'}
-          </Text>
-        </Pressable>
+      {/* Goal Type Chips (Normal / Repeat) & Sorting Control */}
+      <View style={styles.controlsRow}>
+        <View style={styles.typeFilterGroup}>
+          {(
+            [
+              { value: 'all', label: 'All Types' },
+              { value: 'normal', label: 'Normal' },
+              { value: 'repeat', label: 'Repeat' },
+            ] as { value: GoalTypeFilter; label: string }[]
+          ).map(item => {
+            const active = typeFilter === item.value;
+            return (
+              <Pressable
+                key={item.value}
+                onPress={() => setTypeFilter(item.value)}
+                style={[styles.typeChip, active && styles.typeChipActive]}>
+                <Text
+                  style={[
+                    styles.typeChipText,
+                    active && styles.typeChipTextActive,
+                  ]}>
+                  {item.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={styles.sortContainer}>
+          <Text style={styles.sortLabel}>Sort:</Text>
+          <Pressable
+            onPress={() => setSortBy(sortBy === 'newest' ? 'priority' : 'newest')}
+            style={styles.sortButton}>
+            <Ionicons
+              name={
+                sortBy === 'newest' ? 'calendar-outline' : 'trending-up-outline'
+              }
+              size={14}
+              color={theme.colors.primaryGlow}
+            />
+            <Text style={styles.sortButtonText}>
+              {sortBy === 'newest' ? 'Newest' : 'Priority'}
+            </Text>
+          </Pressable>
+        </View>
       </View>
 
       {/* Goals List */}
@@ -483,12 +583,44 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     color: theme.colors.onPrimary,
     fontWeight: theme.fonts.weight.bold,
   },
+  controlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+    gap: 8,
+  },
+  typeFilterGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  typeChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: theme.radius.round,
+    backgroundColor: theme.colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  typeChipActive: {
+    backgroundColor: `${theme.colors.secondary}20`,
+    borderColor: theme.colors.secondaryGlow,
+  },
+  typeChipText: {
+    fontSize: 11,
+    fontWeight: theme.fonts.weight.semibold,
+    color: theme.colors.textSecondary,
+  },
+  typeChipTextActive: {
+    color: theme.colors.secondaryGlow,
+    fontWeight: theme.fonts.weight.bold,
+  },
   sortContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingHorizontal: 16,
-    paddingBottom: 10,
     gap: 6,
   },
   sortLabel: {
@@ -687,6 +819,19 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
   recurringBadgeText: {
     fontSize: 9,
     fontWeight: theme.fonts.weight.bold,
+  },
+  nextScheduleBadge: {
+    borderWidth: 1,
+    borderColor: `${theme.colors.secondaryGlow}45`,
+    backgroundColor: `${theme.colors.secondary}12`,
+    borderRadius: theme.radius.sm,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  nextScheduleBadgeText: {
+    fontSize: 9,
+    fontWeight: theme.fonts.weight.semibold,
+    color: theme.colors.secondaryGlow,
   },
   completionsCount: {
     fontSize: 11,
