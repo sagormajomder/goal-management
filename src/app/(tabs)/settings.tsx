@@ -1,10 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
-  AppState,
-  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -34,14 +32,7 @@ import {
   pickBackupFileAsync,
   shareBackupToAppsAsync,
 } from '../../utils/dataBackup';
-import {
-  ensureNotificationPermissionsAsync,
-  ExactAlarmStatus,
-  getExactAlarmPermissionStatusAsync,
-  getNotificationPermissionStatusAsync,
-  openExactAlarmSettingsAsync,
-  PermissionCheckResult,
-} from '../../utils/reminderNotifications';
+import { useReminderPermissions } from '../../hooks/useReminderPermissions';
 import { getWeekdayDaysFromWeekends } from '../../utils/repeatSchedule';
 
 const THEME_OPTIONS: {
@@ -77,14 +68,19 @@ export default function SettingsScreen() {
   const { theme, themePreference, setThemePreference, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
 
-  const appVersion = Constants.expoConfig?.version ?? '2.1.0';
+  const appVersion = Constants.expoConfig?.version ?? '2.1.1';
   const [modalVisible, setModalVisible] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
-  const [notificationPermission, setNotificationPermission] =
-    useState<PermissionCheckResult | null>(null);
-  const [exactAlarmStatus, setExactAlarmStatus] =
-    useState<ExactAlarmStatus | null>(null);
-  const [requestingPermission, setRequestingPermission] = useState(false);
+  const {
+    notificationPermission,
+    missingNotification: showMissingNotificationPermission,
+    missingExactAlarm: showMissingExactAlarmPermission,
+    hasAnyMissingPermission: showPermissionsSection,
+    requestingNotification: requestingPermission,
+    refreshPermissions,
+    requestNotificationPermission,
+    requestExactAlarmPermission,
+  } = useReminderPermissions();
   const [backupBusy, setBackupBusy] = useState(false);
   const [importModalVisible, setImportModalVisible] = useState(false);
   const [importModalMode, setImportModalMode] = useState<'paste' | 'preview'>(
@@ -94,84 +90,38 @@ export default function SettingsScreen() {
     useState<PendingBackupPreview | null>(null);
   const [importingData, setImportingData] = useState(false);
 
-  const refreshPermissions = useCallback(async () => {
-    const [status, exact] = await Promise.all([
-      getNotificationPermissionStatusAsync(),
-      getExactAlarmPermissionStatusAsync(),
-    ]);
-    setNotificationPermission(status);
-    setExactAlarmStatus(exact);
-  }, []);
-
   useFocusEffect(
     useCallback(() => {
       refreshPermissions();
     }, [refreshPermissions]),
   );
 
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', nextState => {
-      if (nextState === 'active') {
-        refreshPermissions();
-      }
-    });
-    return () => subscription.remove();
-  }, [refreshPermissions]);
-
   const handleEnableNotifications = async () => {
     if (requestingPermission) return;
 
-    if (notificationPermission && !notificationPermission.canAskAgain) {
-      try {
-        await Linking.openSettings();
-      } catch {
-        showNotification({
-          title: 'Cannot Open Settings',
-          message:
-            'Please open your device settings manually and enable notifications for Goal Management.',
-          variant: 'warning',
-          icon: 'settings-outline',
-        });
-      }
-      return;
-    }
+    const wasBlocked = Boolean(
+      notificationPermission && !notificationPermission.canAskAgain,
+    );
+    const result = await requestNotificationPermission();
+    if (wasBlocked) return;
 
-    setRequestingPermission(true);
-    try {
-      const result = await ensureNotificationPermissionsAsync();
-      setNotificationPermission(result);
-      if (result.granted) {
-        showToast({
-          title: 'Notifications Enabled',
-          message: 'You will now receive scheduled goal reminders.',
-          variant: 'success',
-          icon: 'notifications-outline',
-        });
-      } else if (!result.canAskAgain) {
-        showNotification({
-          title: 'Permission Required',
-          message:
-            'Notification permission is disabled in system settings. Tap "Open Settings" to enable it.',
-          variant: 'warning',
-          icon: 'notifications-off-outline',
-        });
-      }
-    } finally {
-      setRequestingPermission(false);
+    if (result.granted) {
+      showToast({
+        title: 'Notifications Enabled',
+        message: 'You will now receive scheduled goal reminders.',
+        variant: 'success',
+        icon: 'notifications-outline',
+      });
+    } else if (!result.canAskAgain) {
+      showNotification({
+        title: 'Permission Required',
+        message:
+          'Notification permission is disabled in system settings. Tap "Open Settings" to enable it.',
+        variant: 'warning',
+        icon: 'notifications-off-outline',
+      });
     }
   };
-
-  const showMissingNotificationPermission =
-    notificationPermission !== null &&
-    !notificationPermission.granted &&
-    !notificationPermission.unsupportedWeb;
-  const showMissingExactAlarmPermission =
-    exactAlarmStatus !== null &&
-    exactAlarmStatus.supported &&
-    exactAlarmStatus.nativeModuleAvailable &&
-    !exactAlarmStatus.granted;
-  const showPermissionsSection =
-    showMissingNotificationPermission || showMissingExactAlarmPermission;
 
   const customCategories = useMemo(
     () => categories.filter(c => c.isCustom),
@@ -388,12 +338,35 @@ export default function SettingsScreen() {
         );
       }
 
-      showToast({
-        title: mode === 'replace' ? 'Backup Restored' : 'Data Imported',
-        message: summaryParts.join(' • '),
-        variant: 'success',
-        icon: 'checkmark-circle-outline',
-      });
+      if (result.permissionDenied) {
+        await refreshPermissions();
+        showNotification({
+          title:
+            mode === 'replace'
+              ? 'Backup Restored (Reminders Off)'
+              : 'Data Imported (Reminders Off)',
+          message: `${summaryParts.join(' • ')}. Enable notifications so your imported reminders can fire.`,
+          variant: 'warning',
+          icon: 'notifications-off-outline',
+          actions: [
+            { text: 'Later', style: 'cancel' },
+            {
+              text: 'Allow Notifications',
+              style: 'primary',
+              onPress: () => {
+                handleEnableNotifications();
+              },
+            },
+          ],
+        });
+      } else {
+        showToast({
+          title: mode === 'replace' ? 'Backup Restored' : 'Data Imported',
+          message: summaryParts.join(' • '),
+          variant: 'success',
+          icon: 'checkmark-circle-outline',
+        });
+      }
     } catch (error) {
       showNotification({
         title: 'Import Failed',
@@ -477,10 +450,55 @@ export default function SettingsScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}>
-        {/* Missing Permissions Section */}
+        {/* Appearance / Theme Section */}
+        <View style={styles.sectionHeader}>
+          <View style={styles.sectionTitleWrap}>
+            <Text style={styles.sectionTitle}>Appearance</Text>
+            <Text style={styles.sectionSubtitle}>
+              Choose how Goal Management looks on your device
+            </Text>
+          </View>
+        </View>
+
+        <View style={[styles.card, styles.themeCard]}>
+          <View style={styles.themeOptionsRow}>
+            {THEME_OPTIONS.map(option => {
+              const isSelected = themePreference === option.value;
+              return (
+                <Pressable
+                  key={option.value}
+                  onPress={() => setThemePreference(option.value)}
+                  style={({ pressed }) => [
+                    styles.themeOption,
+                    isSelected && styles.themeOptionActive,
+                    pressed && { opacity: 0.85 },
+                  ]}>
+                  <Ionicons
+                    name={option.icon}
+                    size={18}
+                    color={
+                      isSelected
+                        ? theme.colors.onPrimary
+                        : theme.colors.textSecondary
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.themeOptionText,
+                      isSelected && styles.themeOptionTextActive,
+                    ]}>
+                    {option.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Unapproved Permissions Section (placed below Appearance for calm top UX while staying above the fold) */}
         {showPermissionsSection && (
           <View style={styles.permissionsSection}>
-            <View style={styles.sectionHeader}>
+            <View style={[styles.sectionHeader, styles.categoriesSectionHeader]}>
               <View style={styles.sectionTitleWrap}>
                 <Text style={styles.sectionTitle}>Permissions Needed</Text>
                 <Text style={styles.sectionSubtitle}>
@@ -494,7 +512,8 @@ export default function SettingsScreen() {
                 <View
                   style={[
                     styles.permissionRow,
-                    showMissingExactAlarmPermission && styles.permissionRowDivider,
+                    showMissingExactAlarmPermission &&
+                      styles.permissionRowDivider,
                   ]}>
                   <View style={styles.categoryLeft}>
                     <View style={styles.permissionIconWrap}>
@@ -549,7 +568,7 @@ export default function SettingsScreen() {
                   </View>
 
                   <Pressable
-                    onPress={() => openExactAlarmSettingsAsync()}
+                    onPress={requestExactAlarmPermission}
                     style={({ pressed }) => [
                       styles.permissionActionBtn,
                       pressed && { opacity: 0.85 },
@@ -561,51 +580,6 @@ export default function SettingsScreen() {
             </View>
           </View>
         )}
-
-        {/* Appearance / Theme Section */}
-        <View style={styles.sectionHeader}>
-          <View style={styles.sectionTitleWrap}>
-            <Text style={styles.sectionTitle}>Appearance</Text>
-            <Text style={styles.sectionSubtitle}>
-              Choose how Goal Management looks on your device
-            </Text>
-          </View>
-        </View>
-
-        <View style={[styles.card, styles.themeCard]}>
-          <View style={styles.themeOptionsRow}>
-            {THEME_OPTIONS.map(option => {
-              const isSelected = themePreference === option.value;
-              return (
-                <Pressable
-                  key={option.value}
-                  onPress={() => setThemePreference(option.value)}
-                  style={({ pressed }) => [
-                    styles.themeOption,
-                    isSelected && styles.themeOptionActive,
-                    pressed && { opacity: 0.85 },
-                  ]}>
-                  <Ionicons
-                    name={option.icon}
-                    size={18}
-                    color={
-                      isSelected
-                        ? theme.colors.onPrimary
-                        : theme.colors.textSecondary
-                    }
-                  />
-                  <Text
-                    style={[
-                      styles.themeOptionText,
-                      isSelected && styles.themeOptionTextActive,
-                    ]}>
-                    {option.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
 
         {/* Weekends & Weekdays Configuration Section */}
         <View style={[styles.sectionHeader, styles.categoriesSectionHeader]}>
@@ -892,7 +866,15 @@ export default function SettingsScreen() {
 
         {/* About & Local-First Privacy Section */}
         <Text style={styles.groupLabel}>About & Privacy</Text>
-        <View style={[styles.card, styles.aboutCard]}>
+        <Pressable
+          onPress={() => router.push('/privacy-policy' as any)}
+          accessibilityRole='button'
+          accessibilityLabel='Read full privacy policy'
+          style={({ pressed }) => [
+            styles.card,
+            styles.aboutCard,
+            pressed && { opacity: 0.85 },
+          ]}>
           <View style={styles.aboutRow}>
             <View style={styles.aboutIconWrap}>
               <Ionicons
@@ -908,12 +890,17 @@ export default function SettingsScreen() {
                 reminders stay privately on your device.
               </Text>
             </View>
+            <Ionicons
+              name='chevron-forward'
+              size={18}
+              color={theme.colors.textMuted}
+            />
           </View>
           <View style={styles.aboutFooter}>
             <Text style={styles.aboutVersionLabel}>Goal Management</Text>
             <Text style={styles.aboutVersionValue}>Version {appVersion}</Text>
           </View>
-        </View>
+        </Pressable>
       </ScrollView>
 
       <CategoryBuilderModal
@@ -1245,7 +1232,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) =>
       justifyContent: 'center',
     },
     permissionsSection: {
-      marginBottom: 24,
+      marginBottom: 4,
     },
     permissionCard: {
       borderColor: `${theme.colors.warning}50`,
@@ -1280,7 +1267,7 @@ const createStyles = (theme: AppTheme, isDark: boolean) =>
     permissionActionText: {
       fontSize: theme.fonts.size.xs,
       fontWeight: theme.fonts.weight.bold,
-      color: '#ffffff',
+      color: getContrastTextColor(theme.colors.warning),
     },
     aboutCard: {
       paddingVertical: 14,

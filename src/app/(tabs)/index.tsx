@@ -15,6 +15,7 @@ import { CircularProgress } from '../../components/CircularProgress';
 import { collectCompletedDateKeys, toLocalDateKey } from '../../utils/dateUtils';
 import {
   formatRemindersBadgeSummary,
+  isReminderExpired,
   normalizeGoalReminders,
 } from '../../utils/reminderFormatting';
 import {
@@ -25,12 +26,12 @@ import {
 const PRIORITY_WEIGHT = { high: 3, medium: 2, low: 1 };
 
 export default function DashboardScreen() {
-  const { goals, currentStreak, longestStreak, weekendDays, toggleComplete } = useGoals();
+  const { goals, currentStreak, longestStreak, weekendDays, currentDateKey, toggleComplete } = useGoals();
   const { theme } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const router = useRouter();
 
-  const todayStr = toLocalDateKey(new Date());
+  const todayStr = currentDateKey;
 
   const repeatStatsByGoalId = useMemo(() => {
     const map = new Map<string, ReturnType<typeof computeGoalRepeatStats>>();
@@ -74,7 +75,7 @@ export default function DashboardScreen() {
       days.push(d);
     }
     return days;
-  }, [goals]);
+  }, [goals, todayStr]);
 
   // Get today's brief focus (top 3 highest-priority pending goals active today)
   const todayFocus = useMemo(
@@ -87,11 +88,15 @@ export default function DashboardScreen() {
   );
 
   // Formatted date header
-  const todayDateFormatted = new Date().toLocaleDateString(undefined, {
-    weekday: 'long',
-    month: 'short',
-    day: 'numeric',
-  });
+  const todayDateFormatted = useMemo(
+    () =>
+      new Date().toLocaleDateString(undefined, {
+        weekday: 'long',
+        month: 'short',
+        day: 'numeric',
+      }),
+    [todayStr],
+  );
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContainer}>
@@ -272,14 +277,27 @@ export default function DashboardScreen() {
                     {(() => {
                       const goalReminders = normalizeGoalReminders(goal);
                       if (goalReminders.length === 0) return null;
+                      const allExpired = goalReminders.every(
+                        (r) => !r.matchRepeatSchedule && isReminderExpired(r),
+                      );
                       return (
                         <View style={styles.focusReminderRow}>
                           <Ionicons
                             name="notifications-outline"
                             size={11}
-                            color={theme.colors.primaryGlow}
+                            color={
+                              allExpired
+                                ? theme.colors.textMuted
+                                : theme.colors.primaryGlow
+                            }
                           />
-                          <Text style={styles.focusReminderText} numberOfLines={1}>
+                          <Text
+                            style={[
+                              styles.focusReminderText,
+                              allExpired && styles.focusReminderTextMuted,
+                            ]}
+                            numberOfLines={1}
+                          >
                             {formatRemindersBadgeSummary(
                               goalReminders,
                               new Date(),
@@ -625,6 +643,9 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     fontSize: 11,
     color: theme.colors.primaryGlow,
     fontWeight: theme.fonts.weight.medium,
+  },
+  focusReminderTextMuted: {
+    color: theme.colors.textMuted,
   },
   focusCheckCircle: {
     padding: 4,

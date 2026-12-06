@@ -27,9 +27,8 @@
         <button
           class="menu-button"
           type="button"
-          popovertarget="site-menu"
-          popovertargetaction="toggle"
           aria-controls="site-menu"
+          aria-expanded="false"
         >
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
             <line x1="4" y1="7" x2="20" y2="7"></line>
@@ -39,7 +38,7 @@
           <span>Menu</span>
         </button>
 
-        <ul id="site-menu" class="site-menu" popover="auto">
+        <ul id="site-menu" class="site-menu" hidden>
           <li><a href="index.html">Overview</a></li>
           <li><a href="index.html#features">Features</a></li>
           <li><a href="index.html#screenshots">Screenshots</a></li>
@@ -58,15 +57,15 @@
           <h1 id="main-heading" tabindex="-1">Privacy Policy for Goal Management</h1>
 
           <div class="doc-meta">
-            <span><strong>Effective Date:</strong> December 5, 2026</span>
-            <span><strong>Version:</strong> 2.1.0</span>
+            <span><strong>Effective Date:</strong> December 6, 2026</span>
+            <span><strong>Version:</strong> 2.1.1</span>
             <span><strong>Package:</strong> <code>com.sagormajomder.goalmanagement</code></span>
             <span><strong>Developer:</strong> Sagor Majomder</span>
           </div>
 
           <p>
             Goal Management is built with a <strong>100% local-first, privacy-first</strong> architecture.
-            You can track your goals, recurring habits, completion calendars, custom categories, and local reminders
+            You can track your goals, flexible repeat habits, completion calendars, custom categories, and local reminders
             without creating an account or sharing personal information.
           </p>
 
@@ -77,11 +76,12 @@
           <h2>1. Information Storage &amp; Collection</h2>
           <p>All data you create in Goal Management is stored <strong>exclusively on your device</strong> in local application storage (<code>AsyncStorage</code>), including:</p>
           <ul>
-            <li>Goal titles, descriptions/notes, priority levels, categories, and recurring flags</li>
-            <li>Completion dates, timestamps, current streak calculations, and longest streak records</li>
+            <li>Goal titles, descriptions/notes, priority levels, categories, and one-time or Repeat flags</li>
+            <li>Custom Repeat schedules (intervals, weekdays, monthly day or Nth-weekday rules, start dates, and end limits) and skipped/rest dates</li>
+            <li>Completion dates, timestamps, daily streak calculations, per-goal streaks, and longest streak records</li>
             <li>Custom category names, hex colors, icons, and emojis</li>
-            <li>Local reminder schedules (Once, Daily, Weekly, Monthly) and optional reminder notes</li>
-            <li>App preferences and local setup state, including theme mode (System, Light, or Dark), welcome guide completion status, and first-install date (used only to date starter sample goals)</li>
+            <li>Local reminder schedules (up to 10 per goal: Once, Daily, Weekly, Monthly 1st–31st, or Repeat-synced lead-time offsets) and optional reminder notes</li>
+            <li>App preferences and local setup state, including theme mode (System, Light, or Dark), Weekends &amp; Weekdays preference, welcome guide completion status, and first-install date (used only to date starter sample goals)</li>
           </ul>
           <p>Goal Management does <strong>not</strong> require sign-up or login, contains <strong>no</strong> ads, includes <strong>no</strong> analytics or crash-tracking SDKs, and does <strong>not</strong> upload your data to external servers.</p>
 
@@ -118,15 +118,16 @@
           <h2>2. Device Permissions</h2>
           <ul>
             <li><strong>Notifications (<code>POST_NOTIFICATIONS</code>):</strong> Used strictly to deliver local goal and habit reminders you configure. Remote push notifications are disabled.</li>
-            <li><strong>Boot Completed Receiver (<code>RECEIVE_BOOT_COMPLETED</code>):</strong> Used by the on-device notification scheduler to restore your scheduled local reminders after your device restarts.</li>
+            <li><strong>Exact Alarms (<code>SCHEDULE_EXACT_ALARM</code>):</strong> Optional Android 12+ permission ("Alarms &amp; reminders") used when granted by you so scheduled local reminders fire on time without OS battery delays.</li>
+            <li><strong>Wake Lock &amp; Boot/Update Receivers (<code>WAKE_LOCK</code>, <code>RECEIVE_BOOT_COMPLETED</code>):</strong> Used by the on-device notification scheduler to complete background reminder delivery reliably and restore your scheduled local reminders after your device restarts or the app updates.</li>
             <li><strong>No Broad Storage Permissions:</strong> Legacy broad external storage permissions (<code>READ_EXTERNAL_STORAGE</code> / <code>WRITE_EXTERNAL_STORAGE</code>) are explicitly disabled. Backup export and import use your operating system's native folder picker, file picker, and share sheet only when you initiate an action.</li>
           </ul>
-          <p>You can revoke notification permission anytime in your device settings without losing access to your goals, streaks, or completion history.</p>
+          <p>You can revoke notification or exact alarm permissions anytime in your device settings without losing access to your goals, streaks, or completion history.</p>
 
           <h2>3. Data Retention, Backup &amp; Deletion</h2>
           <p>You maintain complete control over your data at all times:</p>
           <ul>
-            <li><strong>In-app deletion:</strong> Delete individual goals, completion timestamps, or custom categories directly inside the app.</li>
+            <li><strong>In-app deletion:</strong> Delete individual goals, completion timestamps, skipped dates, reminders, or custom categories directly inside the app.</li>
             <li><strong>Full device erase:</strong> Clear app storage in device settings or uninstall Goal Management to permanently erase all local data and cancel scheduled reminders.</li>
             <li><strong>User-initiated JSON backup &amp; restore:</strong> You can export a local <code>.json</code> backup to a device folder you select, share it via your device's system share sheet, or restore from a <code>.json</code> file or pasted JSON text using <em>Merge with Existing Data</em> or <em>Replace All Data</em>. Backups never touch developer servers; if you choose to share a backup with another app (such as Gmail, Google Drive, WhatsApp, or Telegram), that destination app's privacy policy governs the shared file.</li>
           </ul>
@@ -147,7 +148,7 @@
   <footer class="site-footer">
     <div class="wrap footer-grid">
       <div class="footer-brand">
-        <strong>Goal Management</strong> • <span>Version 2.1.0</span>
+        <strong>Goal Management</strong> • <span>Version 2.1.1</span>
         <p>
           Package: <code>com.sagormajomder.goalmanagement</code><br>
           Built by Sagor Majomder • Contact: <a href="mailto:sagormajomder@gmail.com">sagormajomder@gmail.com</a>

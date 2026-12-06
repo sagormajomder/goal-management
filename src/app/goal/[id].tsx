@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -12,10 +12,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CategoryIcon } from '../../components/CategoryIcon';
 import { CompletionCalendar } from '../../components/CompletionCalendar';
 import { GoalNotFoundView } from '../../components/GoalNotFoundView';
+import { ReminderPermissionBanner } from '../../components/ReminderPermissionBanner';
 import { AppTheme } from '../../components/Theme';
 import { useGoals } from '../../context/GoalContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useReminderPermissions } from '../../hooks/useReminderPermissions';
 import { ensureVisibleOnSurface } from '../../utils/categoryAppearance';
 import {
   formatMonthYear,
@@ -55,7 +57,7 @@ interface LogGroup {
 }
 
 export default function GoalDetailsScreen() {
-  const { id } = useLocalSearchParams();
+  const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const {
@@ -70,10 +72,33 @@ export default function GoalDetailsScreen() {
   const { showNotification, showToast } = useNotification();
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
+  const {
+    notificationPermission,
+    missingNotification,
+    missingExactAlarm,
+    requestingNotification,
+    refreshPermissions,
+    requestNotificationPermission,
+    requestExactAlarmPermission,
+  } = useReminderPermissions();
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshPermissions();
+    }, [refreshPermissions]),
+  );
   const [logViewMode, setLogViewMode] = useState<LogViewMode>('all');
   const [collapsedGroups, setCollapsedGroups] = useState<
     Record<string, boolean>
   >({});
+
+  const goBackOrHome = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/' as any);
+    }
+  };
 
   // Find goal
   const goal = goals.find(g => g.id === id);
@@ -153,7 +178,7 @@ export default function GoalDetailsScreen() {
   }, [sortedHistory, logViewMode]);
 
   if (!goal) {
-    return <GoalNotFoundView onBack={() => router.back()} />;
+    return <GoalNotFoundView onBack={goBackOrHome} />;
   }
 
   // Find category
@@ -188,22 +213,22 @@ export default function GoalDetailsScreen() {
     const parsed = parseValidDate(dateStr);
     if (!parsed) continue;
     const ageMs = nowMs - parsed.getTime();
-    if (ageMs <= 7 * oneDayMs) weeklyCount++;
-    if (ageMs <= 30 * oneDayMs) monthlyCount++;
-    if (ageMs <= 365 * oneDayMs) yearlyCount++;
+    if (ageMs >= 0 && ageMs <= 7 * oneDayMs) weeklyCount++;
+    if (ageMs >= 0 && ageMs <= 30 * oneDayMs) monthlyCount++;
+    if (ageMs >= 0 && ageMs <= 365 * oneDayMs) yearlyCount++;
   }
 
   const totalCompletions = completedDates.length;
 
   // Formatted Creation Date
-  const createdDateFormatted = new Date(goal.createdAt).toLocaleDateString(
-    undefined,
-    {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    },
-  );
+  const parsedCreatedAt = parseValidDate(goal.createdAt);
+  const createdDateFormatted = parsedCreatedAt
+    ? parsedCreatedAt.toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      })
+    : 'Unknown date';
 
   const handleToggleComplete = async () => {
     try {
@@ -353,7 +378,7 @@ export default function GoalDetailsScreen() {
       {/* Custom Navigation Bar */}
       <View style={[styles.navBar, { paddingTop: insets.top + 12 }]}>
         <Pressable
-          onPress={() => router.back()}
+          onPress={goBackOrHome}
           style={({ pressed }) => [
             styles.backArrow,
             pressed && { opacity: 0.7 },
@@ -474,7 +499,9 @@ export default function GoalDetailsScreen() {
                             }`
                           : repeatStats.nextScheduledDateKey
                             ? `Next: ${formatDateKeyLabel(repeatStats.nextScheduledDateKey, now)}`
-                            : 'Active'}
+                            : goal.completed
+                              ? 'Final occurrence completed'
+                              : 'Active'}
                   </Text>
                 </View>
               </View>
@@ -646,6 +673,15 @@ export default function GoalDetailsScreen() {
           const isPausedByRepeatEnd = Boolean(
             hasAny && goal.isRecurring && repeatStats?.hasEnded,
           );
+          const hasActiveReminders = Boolean(
+            hasAny &&
+              !isPausedByCompletion &&
+              !isPausedByRepeatEnd &&
+              reminders.some(
+                rem =>
+                  rem.matchRepeatSchedule || !isReminderExpired(rem, now),
+              ),
+          );
 
           return (
             <>
@@ -664,6 +700,21 @@ export default function GoalDetailsScreen() {
                   </Text>
                 </Pressable>
               </View>
+
+              {hasActiveReminders && (
+                <ReminderPermissionBanner
+                  missingNotification={missingNotification}
+                  missingExactAlarm={missingExactAlarm}
+                  canAskNotificationAgain={
+                    notificationPermission?.canAskAgain ?? true
+                  }
+                  requestingNotification={requestingNotification}
+                  onAllowNotification={requestNotificationPermission}
+                  onAllowExactAlarm={requestExactAlarmPermission}
+                  compact={true}
+                  style={{ marginBottom: 10 }}
+                />
+              )}
 
               <View style={styles.reminderCard}>
                 {!hasAny ? (
@@ -710,7 +761,10 @@ export default function GoalDetailsScreen() {
                         )}`
                       : null;
                     const isActive =
-                      !expired && !isPausedByCompletion && !isPausedByRepeatEnd;
+                      !expired &&
+                      !isPausedByCompletion &&
+                      !isPausedByRepeatEnd &&
+                      !missingNotification;
 
                     return (
                       <View
@@ -755,9 +809,13 @@ export default function GoalDetailsScreen() {
                                     ? 'Paused because the repeat schedule has ended.'
                                     : expired
                                       ? 'This one-time reminder has already passed.'
-                                      : nextText
-                                        ? `Next reminder: ${nextText}`
-                                        : 'Scheduled'}
+                                      : missingNotification
+                                        ? nextText
+                                          ? `Paused (notifications off) • ${nextText}`
+                                          : 'Paused — allow notifications to deliver'
+                                        : nextText
+                                          ? `Next reminder: ${nextText}`
+                                          : 'Scheduled'}
                               </Text>
                             </View>
                           </View>

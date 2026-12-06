@@ -4,6 +4,23 @@ export function parseValidDate(isoString: string): Date | null {
 }
 
 /**
+ * Returns the latest valid Date from a list of ISO date strings, or null if none are valid.
+ */
+export function getLatestValidDate(
+  isoStrings?: ReadonlyArray<string>,
+): Date | null {
+  if (!isoStrings || isoStrings.length === 0) return null;
+  let latest: Date | null = null;
+  for (const iso of isoStrings) {
+    const parsed = parseValidDate(iso);
+    if (parsed && (!latest || parsed.getTime() > latest.getTime())) {
+      latest = parsed;
+    }
+  }
+  return latest;
+}
+
+/**
  * Returns local calendar date string in YYYY-MM-DD format.
  */
 export function toLocalDateKey(date: Date): string {

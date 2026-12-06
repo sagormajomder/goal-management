@@ -129,20 +129,24 @@ export const RepeatConfigModal: React.FC<RepeatConfigModalProps> = ({
 
   const handleIntervalChange = (text: string) => {
     const digitsOnly = text.replace(/[^0-9]/g, '');
-    setIntervalText(digitsOnly);
-    if (digitsOnly.length > 0) {
-      const parsed = Math.max(1, Math.min(999, parseInt(digitsOnly, 10) || 1));
-      setDraft(prev => ({ ...prev, interval: parsed }));
+    if (digitsOnly.length === 0) {
+      setIntervalText('');
+      return;
     }
+    const parsed = Math.max(1, Math.min(999, parseInt(digitsOnly, 10) || 1));
+    setIntervalText(String(parsed));
+    setDraft(prev => ({ ...prev, interval: parsed }));
   };
 
   const handleCountChange = (text: string) => {
     const digitsOnly = text.replace(/[^0-9]/g, '');
-    setCountText(digitsOnly);
-    if (digitsOnly.length > 0) {
-      const parsed = Math.max(1, Math.min(9999, parseInt(digitsOnly, 10) || 1));
-      setDraft(prev => ({ ...prev, endAfterCount: parsed }));
+    if (digitsOnly.length === 0) {
+      setCountText('');
+      return;
     }
+    const parsed = Math.max(1, Math.min(9999, parseInt(digitsOnly, 10) || 1));
+    setCountText(String(parsed));
+    setDraft(prev => ({ ...prev, endAfterCount: parsed }));
   };
 
   const handleSelectStartDate = (nextStartKey: string) => {
@@ -628,19 +632,13 @@ export const RepeatConfigModal: React.FC<RepeatConfigModalProps> = ({
                   </View>
                 </Pressable>
 
-                {draft.monthlyBy === 'nth_weekday' && canUseLastWeekday && (
-                  <View style={styles.monthDayOptionsRow}>
-                    {(
-                      [
-                        Math.min(
-                          4,
-                          Math.ceil(startDayNum / 7),
-                        ) as MonthWeekOrdinal,
-                        -1,
-                      ] as MonthWeekOrdinal[]
-                    )
-                      .filter((v, idx, arr) => arr.indexOf(v) === idx)
-                      .map(ord => {
+                {draft.monthlyBy === 'nth_weekday' && canUseLastWeekday && (() => {
+                  const rawNth = Math.ceil(startDayNum / 7);
+                  const ordinalOptions: MonthWeekOrdinal[] =
+                    rawNth <= 4 ? [rawNth as MonthWeekOrdinal, -1] : [-1];
+                  return (
+                    <View style={styles.monthDayOptionsRow}>
+                      {ordinalOptions.map(ord => {
                         const active =
                           (draft.monthWeekOrdinal ?? startOrdinal) === ord;
                         return (
@@ -668,8 +666,9 @@ export const RepeatConfigModal: React.FC<RepeatConfigModalProps> = ({
                           </Pressable>
                         );
                       })}
-                  </View>
-                )}
+                    </View>
+                  );
+                })()}
               </View>
             )}
 

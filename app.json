@@ -46,7 +46,7 @@
         {
           "icon": "./assets/images/notification-icon.png",
           "color": "#06b6d4",
-          "defaultChannel": "goal-reminders",
+          "defaultChannel": "goal-reminders-v2",
           "enableRemoteNotifications": false
         }
       ],

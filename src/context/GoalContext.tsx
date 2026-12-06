@@ -30,7 +30,9 @@ import { createDefaultGoals } from '../data/defaultGoals';
 import {
   cancelGoalNotificationsAsync,
   collectAllGoalNotificationIds,
+  ensureNotificationPermissionsAsync,
   getExactAlarmPermissionStatusAsync,
+  getNotificationPermissionStatusAsync,
   reconcileAllGoalRemindersAsync,
   scheduleGoalNotificationsAsync,
   ScheduleGoalResult,
@@ -76,12 +78,14 @@ export interface ImportDataResult {
   categoriesAdded: number;
   totalGoals: number;
   remindersScheduled: number;
+  permissionDenied?: boolean;
 }
 
 interface GoalContextType {
   goals: Goal[];
   categories: Category[];
   weekendDays: number[];
+  currentDateKey: string;
   currentStreak: number;
   longestStreak: number;
   loading: boolean;
@@ -132,6 +136,7 @@ interface GoalContextType {
     payload: GoalBackupPayload,
     mode: ImportDataMode,
   ) => Promise<ImportDataResult>;
+  syncGoalReminders: (forceRescheduleAll?: boolean) => Promise<void>;
 }
 
 const GoalContext = createContext<GoalContextType | undefined>(undefined);
@@ -183,13 +188,18 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [goals, setGoals] = useState<Goal[]>([]);
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
   const [weekendDays, setWeekendDaysState] = useState<number[]>(DEFAULT_WEEKEND_DAYS);
+  const [currentDateKey, setCurrentDateKey] = useState<string>(() =>
+    toLocalDateKey(new Date()),
+  );
   const [currentStreak, setCurrentStreak] = useState<number>(0);
   const [longestStreak, setLongestStreak] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
   const longestStreakRef = useRef<number>(0);
   const lastSyncedDateRef = useRef<string>(toLocalDateKey(new Date()));
   const lastReconcileAtRef = useRef<number>(0);
+  const notificationGrantedRef = useRef<boolean | null>(null);
   const exactAlarmGrantedRef = useRef<boolean | null>(null);
+  const inFlightToggleIdsRef = useRef<Set<string>>(new Set());
   const goalsRef = useRef<Goal[]>([]);
   const categoriesRef = useRef<Category[]>(DEFAULT_CATEGORIES);
 
@@ -260,6 +270,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
         let loadedGoals: Goal[] = [];
         const todayStr = toLocalDateKey(new Date());
         lastSyncedDateRef.current = todayStr;
+        setCurrentDateKey(todayStr);
         const parsedGoals = safeParseArray<Goal>(storedGoals);
 
         if (parsedGoals !== null) {
@@ -317,7 +328,11 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         calculateStreak(loadedGoals, safeLongest);
 
-        const exactStatus = await getExactAlarmPermissionStatusAsync();
+        const [notifStatus, exactStatus] = await Promise.all([
+          getNotificationPermissionStatusAsync(),
+          getExactAlarmPermissionStatusAsync(),
+        ]);
+        notificationGrantedRef.current = notifStatus.granted;
         exactAlarmGrantedRef.current = exactStatus.granted;
         runReminderReconciliation(loadedGoals).catch(() => {});
       } catch (error) {
@@ -339,6 +354,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (todayStr !== lastSyncedDateRef.current) {
         lastSyncedDateRef.current = todayStr;
+        setCurrentDateKey(todayStr);
         const refreshedGoals = refreshRecurringGoalsForDate(goalsRef.current, todayStr);
         goalsRef.current = refreshedGoals;
         setGoals(refreshedGoals);
@@ -346,18 +362,58 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
         activeGoals = refreshedGoals;
       }
 
-      const exactStatus = await getExactAlarmPermissionStatusAsync();
+      const [notifStatus, exactStatus] = await Promise.all([
+        getNotificationPermissionStatusAsync(),
+        getExactAlarmPermissionStatusAsync(),
+      ]);
+      const newlyGrantedNotif =
+        notificationGrantedRef.current === false && notifStatus.granted === true;
       const newlyGrantedExact =
         exactAlarmGrantedRef.current === false && exactStatus.granted === true;
+      notificationGrantedRef.current = notifStatus.granted;
       exactAlarmGrantedRef.current = exactStatus.granted;
 
       const elapsed = Date.now() - lastReconcileAtRef.current;
-      if (newlyGrantedExact || elapsed > 30_000) {
+      if (newlyGrantedNotif || newlyGrantedExact || elapsed > 30_000) {
         runReminderReconciliation(activeGoals, newlyGrantedExact).catch(() => {});
       }
     });
 
     return () => subscription.remove();
+  }, []);
+
+  // Keep currentDateKey & recurring status synced if the app stays open across midnight
+  useEffect(() => {
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    const scheduleNextMidnightSync = () => {
+      const now = new Date();
+      const nextMidnight = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 1,
+        0,
+        0,
+        1,
+        0,
+      );
+      const delayMs = Math.max(1000, nextMidnight.getTime() - now.getTime());
+      timerId = setTimeout(() => {
+        const todayStr = toLocalDateKey(new Date());
+        if (todayStr !== lastSyncedDateRef.current) {
+          lastSyncedDateRef.current = todayStr;
+          setCurrentDateKey(todayStr);
+          const refreshedGoals = refreshRecurringGoalsForDate(goalsRef.current, todayStr);
+          goalsRef.current = refreshedGoals;
+          setGoals(refreshedGoals);
+          calculateStreak(refreshedGoals, longestStreakRef.current);
+        }
+        scheduleNextMidnightSync();
+      }, delayMs);
+    };
+    scheduleNextMidnightSync();
+    return () => {
+      if (timerId) clearTimeout(timerId);
+    };
   }, []);
 
   // Replenish rolling horizon schedules after a reminder notification fires in foreground
@@ -370,6 +426,40 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       runReminderReconciliation(goalsRef.current).catch(() => {});
     });
     return () => subscription.remove();
+  }, []);
+
+  // Keep currentDateKey & recurring status synced if the app stays open across midnight
+  useEffect(() => {
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    const scheduleNextMidnightSync = () => {
+      const now = new Date();
+      const nextMidnight = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 1,
+        0,
+        0,
+        1,
+        0,
+      );
+      const delayMs = Math.max(1000, nextMidnight.getTime() - now.getTime());
+      timerId = setTimeout(() => {
+        const todayStr = toLocalDateKey(new Date());
+        if (todayStr !== lastSyncedDateRef.current) {
+          lastSyncedDateRef.current = todayStr;
+          setCurrentDateKey(todayStr);
+          const refreshedGoals = refreshRecurringGoalsForDate(goalsRef.current, todayStr);
+          goalsRef.current = refreshedGoals;
+          setGoals(refreshedGoals);
+          calculateStreak(refreshedGoals, longestStreakRef.current);
+        }
+        scheduleNextMidnightSync();
+      }, delayMs);
+    };
+    scheduleNextMidnightSync();
+    return () => {
+      if (timerId) clearTimeout(timerId);
+    };
   }, []);
 
   // Compute timezone-safe streak based on completion calendar dates
@@ -461,6 +551,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const result = await scheduleGoalNotificationsAsync(
         { ...goal, reminders },
         getCategoryLabel(goal.category),
+        { skipPermissionPrompt: true },
       );
       return {
         ...goal,
@@ -496,6 +587,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const result = await scheduleGoalNotificationsAsync(
         { ...goal, reminders },
         getCategoryLabel(goal.category),
+        { skipPermissionPrompt: true },
       );
       return {
         ...goal,
@@ -646,65 +738,71 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const toggleComplete = async (id: string) => {
+    if (inFlightToggleIdsRef.current.has(id)) return;
     const todayStr = getLocalDateString();
     const targetGoal = goalsRef.current.find(g => g.id === id);
     if (!targetGoal) return;
 
-    let updatedTarget: Goal | null = null;
+    inFlightToggleIdsRef.current.add(id);
+    try {
+      let updatedTarget: Goal | null = null;
 
-    const updatedGoals = goalsRef.current.map(goal => {
-      if (goal.id === id) {
-        let completedDates = goal.completedDates || [];
-        let skippedDates = goal.skippedDates;
-        let nextCompleted = !goal.completed;
+      const updatedGoals = goalsRef.current.map(goal => {
+        if (goal.id === id) {
+          let completedDates = goal.completedDates || [];
+          let skippedDates = goal.skippedDates;
+          let nextCompleted = !goal.completed;
 
-        if (goal.isRecurring) {
-          if (goal.completed) {
-            // Uncomplete today: remove today's entries
-            completedDates = completedDates.filter(d => getLocalDateString(d) !== todayStr);
-            nextCompleted = false;
-          } else {
-            // Complete today: add current timestamp and clear any skip for today
-            completedDates = [...completedDates, new Date().toISOString()];
-            if (todayStr && skippedDates?.includes(todayStr)) {
-              skippedDates = skippedDates.filter(d => d !== todayStr);
+          if (goal.isRecurring) {
+            if (goal.completed) {
+              // Uncomplete today: remove today's entries
+              completedDates = completedDates.filter(d => getLocalDateString(d) !== todayStr);
+              nextCompleted = false;
+            } else {
+              // Complete today: add current timestamp and clear any skip for today
+              completedDates = [...completedDates, new Date().toISOString()];
+              if (todayStr && skippedDates?.includes(todayStr)) {
+                skippedDates = skippedDates.filter(d => d !== todayStr);
+              }
+              nextCompleted = true;
             }
-            nextCompleted = true;
-          }
-        } else if (goal.hasRecurringHistory || completedDates.length > 1) {
-          // Converted back to standard from repeat: preserve past history
-          if (nextCompleted) {
-            completedDates = [...completedDates, new Date().toISOString()];
+          } else if (goal.hasRecurringHistory || completedDates.length > 1) {
+            // Converted back to standard from repeat: preserve past history
+            if (nextCompleted) {
+              completedDates = [...completedDates, new Date().toISOString()];
+            } else {
+              completedDates = completedDates.filter(d => getLocalDateString(d) !== todayStr);
+            }
           } else {
-            completedDates = completedDates.filter(d => getLocalDateString(d) !== todayStr);
+            // Pure standard goals
+            completedDates = nextCompleted ? [new Date().toISOString()] : [];
           }
-        } else {
-          // Pure standard goals
-          completedDates = nextCompleted ? [new Date().toISOString()] : [];
+
+          updatedTarget = {
+            ...goal,
+            completed: nextCompleted,
+            completedDates,
+            ...(skippedDates ? { skippedDates } : {}),
+          };
+          return updatedTarget;
         }
+        return goal;
+      });
 
-        updatedTarget = {
-          ...goal,
-          completed: nextCompleted,
-          completedDates,
-          ...(skippedDates ? { skippedDates } : {}),
-        };
-        return updatedTarget;
+      if (updatedTarget) {
+        const syncedGoal = await syncGoalReminderAfterProgressChange(updatedTarget as Goal);
+        if (syncedGoal !== updatedTarget) {
+          await updateGoalsState(
+            updatedGoals.map(g => (g.id === id ? syncedGoal : g)),
+          );
+          return;
+        }
       }
-      return goal;
-    });
 
-    if (updatedTarget) {
-      const syncedGoal = await syncGoalReminderAfterProgressChange(updatedTarget as Goal);
-      if (syncedGoal !== updatedTarget) {
-        await updateGoalsState(
-          updatedGoals.map(g => (g.id === id ? syncedGoal : g)),
-        );
-        return;
-      }
+      await updateGoalsState(updatedGoals);
+    } finally {
+      inFlightToggleIdsRef.current.delete(id);
     }
-
-    await updateGoalsState(updatedGoals);
   };
 
   // Mark or unmark any past/current local dateKey (YYYY-MM-DD) for a Repeat goal
@@ -1012,6 +1110,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const result = await scheduleGoalNotificationsAsync(
           baseGoal,
           categoryLabelById.get(safeCategory) ?? 'Personal',
+          { skipPermissionPrompt: true },
         );
         return {
           goal: {
@@ -1025,12 +1124,26 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { goal: baseGoal, scheduledCount: 0 };
     };
 
+    const ensureImportPermissionOnce = async (candidates: Goal[]): Promise<boolean> => {
+      const hasAnyActiveReminders = candidates.some(
+        (g) =>
+          normalizeGoalReminders(g).length > 0 &&
+          (g.isRecurring || !g.completed),
+      );
+      if (!hasAnyActiveReminders) return false;
+      const perm = await ensureNotificationPermissionsAsync();
+      notificationGrantedRef.current = perm.granted;
+      return !perm.granted && !perm.unsupportedWeb;
+    };
+
     let nextGoals: Goal[];
     let goalsAdded = 0;
     let goalsSkipped = 0;
     let remindersScheduled = 0;
+    let permissionDenied = false;
 
     if (mode === 'replace') {
+      permissionDenied = await ensureImportPermissionOnce(importedGoals);
       const scheduledEntries = await Promise.all(
         importedGoals.map((g) => scheduleImportedGoal(g)),
       );
@@ -1050,6 +1163,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
           goalsToAdd.push(item);
         }
       }
+      permissionDenied = await ensureImportPermissionOnce(goalsToAdd);
       const scheduledEntries = await Promise.all(
         goalsToAdd.map((g) => scheduleImportedGoal(g)),
       );
@@ -1099,7 +1213,18 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       categoriesAdded,
       totalGoals: nextGoals.length,
       remindersScheduled,
+      ...(permissionDenied ? { permissionDenied: true } : {}),
     };
+  };
+
+  const syncGoalReminders = async (forceRescheduleAll = false) => {
+    const [notifStatus, exactStatus] = await Promise.all([
+      getNotificationPermissionStatusAsync(),
+      getExactAlarmPermissionStatusAsync(),
+    ]);
+    notificationGrantedRef.current = notifStatus.granted;
+    exactAlarmGrantedRef.current = exactStatus.granted;
+    await runReminderReconciliation(goalsRef.current, forceRescheduleAll);
   };
 
   const setWeekendDays = async (days: number[]) => {
@@ -1113,6 +1238,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       goals,
       categories,
       weekendDays,
+      currentDateKey,
       currentStreak,
       longestStreak,
       loading,
@@ -1128,6 +1254,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       editCategory,
       deleteCategory,
       importBackupData,
+      syncGoalReminders,
     }}>
       {children}
     </GoalContext.Provider>

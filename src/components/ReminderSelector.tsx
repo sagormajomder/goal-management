@@ -1,6 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  AppState,
   Modal,
   Platform,
   Pressable,
@@ -12,9 +11,11 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppTheme } from './Theme';
+import { ReminderPermissionBanner } from './ReminderPermissionBanner';
 import { ToggleSwitch } from './ToggleSwitch';
 import { useGoals } from '../context/GoalContext';
 import { useTheme } from '../context/ThemeContext';
+import { useReminderPermissions } from '../hooks/useReminderPermissions';
 import {
   GoalReminder,
   REMINDER_FREQUENCIES,
@@ -39,12 +40,6 @@ import {
   isReminderExpired,
   shiftDateKey,
 } from '../utils/reminderFormatting';
-import {
-  ensureNotificationPermissionsAsync,
-  ExactAlarmStatus,
-  getExactAlarmPermissionStatusAsync,
-  openExactAlarmSettingsAsync,
-} from '../utils/reminderNotifications';
 
 interface ReminderSelectorProps {
   value: GoalReminder;
@@ -96,9 +91,14 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
     [weekendDays],
   );
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
-  const [permissionDenied, setPermissionDenied] = useState(false);
-  const [exactAlarmStatus, setExactAlarmStatus] =
-    useState<ExactAlarmStatus | null>(null);
+  const {
+    notificationPermission,
+    missingNotification,
+    missingExactAlarm,
+    requestingNotification,
+    requestNotificationPermission,
+    requestExactAlarmPermission,
+  } = useReminderPermissions();
   const [showHourGrid, setShowHourGrid] = useState(false);
   const [showDateCalendar, setShowDateCalendar] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(() => {
@@ -108,23 +108,6 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
     const ref = base ?? new Date();
     return new Date(ref.getFullYear(), ref.getMonth(), 1);
   });
-
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    let mounted = true;
-    const refresh = async () => {
-      const status = await getExactAlarmPermissionStatusAsync();
-      if (mounted) setExactAlarmStatus(status);
-    };
-    refresh();
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') refresh();
-    });
-    return () => {
-      mounted = false;
-      sub.remove();
-    };
-  }, []);
 
   const period: 'AM' | 'PM' = value.hour >= 12 ? 'PM' : 'AM';
   const hour12 = value.hour % 12 === 0 ? 12 : value.hour % 12;
@@ -186,8 +169,7 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
 
     onChange(updated);
 
-    const perm = await ensureNotificationPermissionsAsync();
-    setPermissionDenied(!perm.granted && !perm.unsupportedWeb);
+    await requestNotificationPermission();
   };
 
   const handleSelectFrequency = (frequency: ReminderFrequency) => {
@@ -399,6 +381,17 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
       {/* Expanded Reminder Configurator */}
       {(value.enabled || hideMasterToggle) && (
         <View style={[styles.configCard, hideMasterToggle && { marginTop: 0 }]}>
+          <ReminderPermissionBanner
+            missingNotification={missingNotification}
+            missingExactAlarm={missingExactAlarm}
+            canAskNotificationAgain={notificationPermission?.canAskAgain ?? true}
+            requestingNotification={requestingNotification}
+            onAllowNotification={requestNotificationPermission}
+            onAllowExactAlarm={requestExactAlarmPermission}
+            compact={true}
+            style={styles.topPermissionBanner}
+          />
+
           {/* Sync with Repeat Schedule Toggle */}
           {isRecurring && repeatConfig && (
             <>
@@ -1141,41 +1134,6 @@ export const ReminderSelector: React.FC<ReminderSelectorProps> = ({
 
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-          {exactAlarmStatus?.supported &&
-            exactAlarmStatus.nativeModuleAvailable &&
-            !exactAlarmStatus.granted && (
-              <View style={styles.warningBanner}>
-                <Ionicons
-                  name="alarm-outline"
-                  size={16}
-                  color={theme.colors.warning}
-                />
-                <Text style={styles.warningText}>
-                  Exact reminder timing is off. Allow Alarms & reminders to prevent OS delays.
-                </Text>
-                <Pressable
-                  onPress={() => openExactAlarmSettingsAsync()}
-                  style={styles.fixTimeBtn}
-                >
-                  <Text style={styles.fixTimeBtnText}>Fix</Text>
-                </Pressable>
-              </View>
-            )}
-
-          {permissionDenied && (
-            <View style={styles.warningBanner}>
-              <Ionicons
-                name="notifications-off-outline"
-                size={16}
-                color={theme.colors.warning}
-              />
-              <Text style={styles.warningText}>
-                Notification permission is disabled. Enable it in device
-                settings to receive reminders.
-              </Text>
-            </View>
-          )}
-
           {Platform.OS === 'web' && (
             <View style={styles.infoBanner}>
               <Ionicons
@@ -1382,6 +1340,9 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     borderColor: theme.colors.borderGlow,
     padding: 14,
   },
+  topPermissionBanner: {
+    marginBottom: 12,
+  },
   syncRepeatRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1556,10 +1517,6 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     gap: 8,
     marginBottom: 8,
   },
-  monthDayScroll: {
-    gap: 6,
-    paddingVertical: 2,
-  },
   monthGridCard: {
     gap: 6,
     padding: 8,
@@ -1641,16 +1598,6 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     fontSize: 11,
     color: theme.colors.textMuted,
     marginBottom: 6,
-  },
-  monthDayPill: {
-    width: 34,
-    height: 34,
-    borderRadius: theme.radius.sm,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.card,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   monthDayPillActive: {
     borderColor: theme.colors.primaryGlow,

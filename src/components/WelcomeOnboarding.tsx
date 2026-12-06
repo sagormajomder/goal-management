@@ -19,12 +19,11 @@ import { useTheme } from '../context/ThemeContext';
 import {
   resolveWelcomeAccent,
   WELCOME_SLIDES,
+  WelcomePermissionKey,
   WelcomeSlide,
 } from '../data/welcomeSlides';
-import {
-  ensureNotificationPermissionsAsync,
-  getNotificationPermissionStatusAsync,
-} from '../utils/reminderNotifications';
+import { useReminderPermissions } from '../hooks/useReminderPermissions';
+import { getContrastTextColor } from '../utils/categoryAppearance';
 
 const APP_ICON = require('../../assets/images/brand-icon.png');
 
@@ -43,34 +42,68 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
 
   const listRef = useRef<FlatList<WelcomeSlide>>(null);
+  const requestedSlideIdsRef = useRef<Set<string>>(new Set());
   const [activeIndex, setActiveIndex] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
+  const {
+    notificationPermission,
+    exactAlarmStatus,
+    requestingNotification,
+    requestNotificationPermission,
+    requestExactAlarmPermission,
+  } = useReminderPermissions();
+
+  const totalSlides = WELCOME_SLIDES.length;
+  const isLastSlide = activeIndex === totalSlides - 1;
+  const currentSlide = WELCOME_SLIDES[activeIndex] ?? WELCOME_SLIDES[0];
+
   useEffect(() => {
-    if (mode !== 'onboarding' || Platform.OS === 'web') return;
+    const slidePermissions = currentSlide.permissions ?? [];
+    const requestsNotifications = slidePermissions.some(
+      (perm) => perm.key === 'notifications',
+    );
+    if (
+      mode !== 'onboarding' ||
+      Platform.OS === 'web' ||
+      !requestsNotifications ||
+      requestedSlideIdsRef.current.has(currentSlide.id)
+    ) {
+      return;
+    }
+
+    if (
+      notificationPermission &&
+      (notificationPermission.granted ||
+        notificationPermission.unsupportedWeb ||
+        !notificationPermission.canAskAgain)
+    ) {
+      requestedSlideIdsRef.current.add(currentSlide.id);
+      return;
+    }
 
     let cancelled = false;
     const timer = setTimeout(async () => {
+      if (cancelled || requestedSlideIdsRef.current.has(currentSlide.id)) return;
+      requestedSlideIdsRef.current.add(currentSlide.id);
       try {
-        const status = await getNotificationPermissionStatusAsync();
-        if (
-          !cancelled &&
-          !status.granted &&
-          !status.unsupportedWeb &&
-          status.canAskAgain
-        ) {
-          await ensureNotificationPermissionsAsync();
-        }
+        await requestNotificationPermission();
       } catch {
         // Ignore permission prompt errors during onboarding
       }
-    }, 300);
+    }, 350);
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [mode]);
+  }, [
+    mode,
+    currentSlide.id,
+    currentSlide.permissions,
+    notificationPermission,
+    requestNotificationPermission,
+  ]);
 
   const pageWidth = Math.max(windowWidth, 320);
   const heroSize = Math.min(
@@ -78,14 +111,15 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
     Math.min(236, Math.max(156, windowHeight * 0.25)),
   );
   const isCompactHeight = windowHeight < 700;
-  const totalSlides = WELCOME_SLIDES.length;
-  const isLastSlide = activeIndex === totalSlides - 1;
-  const currentSlide = WELCOME_SLIDES[activeIndex] ?? WELCOME_SLIDES[0];
   const currentAccent = resolveWelcomeAccent(
     currentSlide.accentKey,
     theme,
     isDark,
   );
+  const nextButtonColor = isLastSlide
+    ? theme.colors.secondaryGlow
+    : theme.colors.secondary;
+  const nextButtonTextColor = getContrastTextColor(nextButtonColor);
 
   const handleFinish = useCallback(async () => {
     if (submitting) return;
@@ -146,8 +180,42 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
     }
   };
 
+  const isPermissionApplicable = (key: WelcomePermissionKey): boolean => {
+    if (Platform.OS === 'web') return false;
+    if (key === 'notifications') {
+      return !notificationPermission?.unsupportedWeb;
+    }
+    if (key === 'exactAlarm') {
+      return Boolean(
+        exactAlarmStatus?.supported && exactAlarmStatus?.nativeModuleAvailable,
+      );
+    }
+    return false;
+  };
+
+  const isPermissionGranted = (key: WelcomePermissionKey): boolean => {
+    if (key === 'notifications') {
+      return Boolean(notificationPermission?.granted);
+    }
+    if (key === 'exactAlarm') {
+      return Boolean(exactAlarmStatus?.granted);
+    }
+    return false;
+  };
+
+  const handlePermissionAction = (key: WelcomePermissionKey) => {
+    if (key === 'notifications') {
+      requestNotificationPermission();
+    } else if (key === 'exactAlarm') {
+      requestExactAlarmPermission();
+    }
+  };
+
   const renderSlide = ({ item }: { item: WelcomeSlide }) => {
     const slideAccent = resolveWelcomeAccent(item.accentKey, theme, isDark);
+    const slidePermissions = (item.permissions ?? []).filter((perm) =>
+      isPermissionApplicable(perm.key),
+    );
 
     return (
       <View style={[styles.slidePage, { width: pageWidth }]}>
@@ -244,6 +312,100 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
               );
             })}
           </View>
+
+          {/* Slide-Driven Permissions Card */}
+          {slidePermissions.length > 0 && (
+            <View style={styles.permissionsCard}>
+              <View style={styles.permissionsHeaderRow}>
+                <Text style={styles.permissionsHeaderTitle}>
+                  Permissions for Reminders
+                </Text>
+                <Text style={styles.permissionsHeaderHint}>
+                  Optional • Manage anytime in Settings
+                </Text>
+              </View>
+
+              {slidePermissions.map((perm, idx) => {
+                const granted = isPermissionGranted(perm.key);
+                const isNotif = perm.key === 'notifications';
+                const actionLabel =
+                  isNotif &&
+                  notificationPermission &&
+                  !notificationPermission.canAskAgain
+                    ? 'Open Settings'
+                    : 'Allow';
+                const actionTextColor = getContrastTextColor(slideAccent);
+
+                return (
+                  <View
+                    key={perm.key}
+                    style={[
+                      styles.permissionRow,
+                      idx === slidePermissions.length - 1 &&
+                        styles.permissionRowLast,
+                    ]}
+                  >
+                    <View style={styles.permissionLeft}>
+                      <View
+                        style={[
+                          styles.permissionIconBox,
+                          {
+                            backgroundColor: granted
+                              ? `${theme.colors.successGlow}18`
+                              : `${slideAccent}16`,
+                            borderColor: granted
+                              ? `${theme.colors.successGlow}45`
+                              : `${slideAccent}40`,
+                          },
+                        ]}
+                      >
+                        <Ionicons
+                          name={granted ? 'checkmark-circle-outline' : perm.icon}
+                          size={18}
+                          color={granted ? theme.colors.successGlow : slideAccent}
+                        />
+                      </View>
+                      <View style={styles.featureTextWrap}>
+                        <Text style={styles.featureTitle}>{perm.title}</Text>
+                        <Text style={styles.featureDesc}>{perm.description}</Text>
+                      </View>
+                    </View>
+
+                    {granted ? (
+                      <View style={styles.permissionGrantedPill}>
+                        <Ionicons
+                          name="checkmark"
+                          size={12}
+                          color={theme.colors.successGlow}
+                        />
+                        <Text style={styles.permissionGrantedText}>Allowed</Text>
+                      </View>
+                    ) : (
+                      <Pressable
+                        onPress={() => handlePermissionAction(perm.key)}
+                        disabled={isNotif && requestingNotification}
+                        style={({ pressed }) => [
+                          styles.permissionAllowBtn,
+                          { backgroundColor: slideAccent },
+                          isNotif && requestingNotification && { opacity: 0.65 },
+                          pressed && { opacity: 0.85 },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.permissionAllowText,
+                            { color: actionTextColor },
+                          ]}
+                        >
+                          {actionLabel}
+                        </Text>
+                      </Pressable>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+          )}
         </ScrollView>
       </View>
     );
@@ -291,6 +453,11 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
       <FlatList
         ref={listRef}
         data={WELCOME_SLIDES}
+        extraData={{
+          notificationPermission,
+          exactAlarmStatus,
+          requestingNotification,
+        }}
         keyExtractor={(item) => item.id}
         renderItem={renderSlide}
         horizontal
@@ -371,7 +538,7 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
               pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] },
             ]}
           >
-            <Text style={styles.nextButtonText}>
+            <Text style={[styles.nextButtonText, { color: nextButtonTextColor }]}>
               {isLastSlide
                 ? mode === 'guide'
                   ? 'Done Exploring'
@@ -387,7 +554,7 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
                   : 'arrow-forward'
               }
               size={18}
-              color={isDark ? '#000' : '#fff'}
+              color={nextButtonTextColor}
             />
           </Pressable>
         </View>
@@ -567,6 +734,89 @@ const createStyles = (theme: AppTheme, isDark: boolean) =>
       fontSize: theme.fonts.size.xs,
       color: theme.colors.textSecondary,
       lineHeight: 17,
+    },
+    permissionsCard: {
+      width: '100%',
+      maxWidth: 520,
+      marginTop: 14,
+      backgroundColor: theme.colors.card,
+      borderRadius: theme.radius.md,
+      borderWidth: 1,
+      borderColor: theme.colors.borderGlow,
+      paddingHorizontal: 12,
+      paddingTop: 12,
+      ...theme.shadows.subtle,
+    },
+    permissionsHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      gap: 6,
+      marginBottom: 4,
+    },
+    permissionsHeaderTitle: {
+      fontSize: theme.fonts.size.xs,
+      fontWeight: theme.fonts.weight.bold,
+      color: theme.colors.text,
+      textTransform: 'uppercase',
+      letterSpacing: 0.6,
+    },
+    permissionsHeaderHint: {
+      fontSize: 10,
+      color: theme.colors.textMuted,
+    },
+    permissionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+      paddingVertical: 11,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.colors.border,
+    },
+    permissionRowLast: {
+      borderBottomWidth: 0,
+    },
+    permissionLeft: {
+      flex: 1,
+      minWidth: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    permissionIconBox: {
+      width: 34,
+      height: 34,
+      borderRadius: theme.radius.round,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    permissionGrantedPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 9,
+      paddingVertical: 5,
+      borderRadius: theme.radius.round,
+      backgroundColor: `${theme.colors.successGlow}18`,
+      borderWidth: 1,
+      borderColor: `${theme.colors.successGlow}45`,
+    },
+    permissionGrantedText: {
+      fontSize: 11,
+      fontWeight: theme.fonts.weight.bold,
+      color: theme.colors.successGlow,
+    },
+    permissionAllowBtn: {
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: theme.radius.sm,
+    },
+    permissionAllowText: {
+      fontSize: 11,
+      fontWeight: theme.fonts.weight.bold,
     },
     footer: {
       paddingHorizontal: 20,

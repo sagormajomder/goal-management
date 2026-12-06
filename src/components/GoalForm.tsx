@@ -14,11 +14,13 @@ import { AppTheme } from './Theme';
 import { CategoryIcon } from './CategoryIcon';
 import { CategoryBuilderModal } from './CategoryBuilderModal';
 import { ReminderModal } from './ReminderModal';
+import { ReminderPermissionBanner } from './ReminderPermissionBanner';
 import { RepeatConfigModal } from './RepeatConfigModal';
 import { ToggleSwitch } from './ToggleSwitch';
 import { Goal, useGoals } from '../context/GoalContext';
 import { useNotification } from '../context/NotificationContext';
 import { useTheme } from '../context/ThemeContext';
+import { useReminderPermissions } from '../hooks/useReminderPermissions';
 import { GoalReminder, MAX_REMINDERS_PER_GOAL } from '../types/reminder';
 import type { RepeatConfig } from '../types/repeat';
 import { parseValidDate } from '../utils/dateUtils';
@@ -81,6 +83,15 @@ export const GoalForm: React.FC<GoalFormProps> = ({
   const { showNotification } = useNotification();
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
+  const {
+    notificationPermission,
+    missingNotification,
+    missingExactAlarm,
+    requestingNotification,
+    refreshPermissions,
+    requestNotificationPermission,
+    requestExactAlarmPermission,
+  } = useReminderPermissions();
 
   const isEdit = mode === 'edit';
 
@@ -554,6 +565,21 @@ export const GoalForm: React.FC<GoalFormProps> = ({
               )}
             </View>
 
+            {reminders.length > 0 && (
+              <ReminderPermissionBanner
+                missingNotification={missingNotification}
+                missingExactAlarm={missingExactAlarm}
+                canAskNotificationAgain={
+                  notificationPermission?.canAskAgain ?? true
+                }
+                requestingNotification={requestingNotification}
+                onAllowNotification={requestNotificationPermission}
+                onAllowExactAlarm={requestExactAlarmPermission}
+                compact={true}
+                style={styles.reminderPermissionBanner}
+              />
+            )}
+
             <View
               style={[
                 styles.remindersCard,
@@ -793,9 +819,10 @@ export const GoalForm: React.FC<GoalFormProps> = ({
       <ReminderModal
         visible={reminderModalState.visible}
         mode={reminderModalState.mode}
-        onClose={() =>
-          setReminderModalState((prev) => ({ ...prev, visible: false }))
-        }
+        onClose={() => {
+          setReminderModalState((prev) => ({ ...prev, visible: false }));
+          refreshPermissions();
+        }}
         value={reminderModalState.draft}
         existingReminders={reminders}
         onSave={handleSaveReminder}
@@ -994,25 +1021,6 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     fontWeight: theme.fonts.weight.semibold,
     color: theme.colors.secondaryGlow,
   },
-  reminderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: theme.colors.surfaceSubtle,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    padding: 12,
-    marginTop: 12,
-  },
-  reminderRowActive: {
-    borderColor: theme.colors.borderGlow,
-    backgroundColor: `${theme.colors.primary}10`,
-  },
-  reminderRowWarning: {
-    borderColor: theme.colors.warning,
-    backgroundColor: `${theme.colors.warning}10`,
-  },
   reminderRowError: {
     borderColor: theme.colors.danger,
   },
@@ -1045,14 +1053,6 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     fontWeight: theme.fonts.weight.bold,
     color: theme.colors.text,
   },
-  reminderSubtitle: {
-    fontSize: 11,
-    color: theme.colors.textSecondary,
-    marginTop: 2,
-  },
-  reminderSubtitleActive: {
-    color: theme.colors.primaryGlow,
-  },
   reminderSubtitleWarning: {
     color: theme.colors.warning,
   },
@@ -1061,13 +1061,11 @@ const createStyles = (theme: AppTheme, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-  reminderActionText: {
-    fontSize: theme.fonts.size.xs,
-    fontWeight: theme.fonts.weight.semibold,
-    color: theme.colors.textSecondary,
-  },
   remindersSection: {
     marginTop: 16,
+  },
+  reminderPermissionBanner: {
+    marginBottom: 10,
   },
   remindersHeaderRow: {
     flexDirection: 'row',

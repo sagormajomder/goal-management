@@ -9,6 +9,7 @@ import { AppTheme } from '../../../components/Theme';
 import { useGoals } from '../../../context/GoalContext';
 import { useNotification } from '../../../context/NotificationContext';
 import { useTheme } from '../../../context/ThemeContext';
+import { useReminderPermissions } from '../../../hooks/useReminderPermissions';
 
 export default function EditGoalScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -17,14 +18,24 @@ export default function EditGoalScreen() {
   const { goals, deleteGoal } = useGoals();
   const { showNotification, showToast } = useNotification();
   const { theme, isDark } = useTheme();
+  const { notificationPermission, requestNotificationPermission } =
+    useReminderPermissions();
   const styles = React.useMemo(() => createStyles(theme, isDark), [theme, isDark]);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
   const goal = goals.find((g) => g.id === id);
 
+  const goBackOrHome = useCallback(() => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/' as any);
+    }
+  }, [router]);
+
   const handleBack = useCallback(() => {
     if (!hasUnsavedChanges) {
-      router.back();
+      goBackOrHome();
       return true;
     }
 
@@ -38,12 +49,12 @@ export default function EditGoalScreen() {
         {
           text: 'Discard',
           style: 'destructive',
-          onPress: () => router.back(),
+          onPress: goBackOrHome,
         },
       ],
     });
     return true;
-  }, [hasUnsavedChanges, router, showNotification]);
+  }, [hasUnsavedChanges, goBackOrHome, showNotification]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener(
@@ -81,7 +92,7 @@ export default function EditGoalScreen() {
   };
 
   if (!goal) {
-    return <GoalNotFoundView onBack={() => router.back()} />;
+    return <GoalNotFoundView onBack={goBackOrHome} />;
   }
 
   return (
@@ -118,18 +129,32 @@ export default function EditGoalScreen() {
       </View>
 
       <GoalForm
+        key={goal.id}
         mode="edit"
         initialGoal={goal}
         bottomPadding={Math.max(insets.bottom + 24, 40)}
         onDirtyChange={setHasUnsavedChanges}
         onSuccess={({ goalTitle, reminderSummary, permissionDenied }) => {
-          router.back();
+          goBackOrHome();
           if (permissionDenied) {
-            showToast({
+            showNotification({
               title: 'Saved (Reminders Off)',
-              message: `Changes saved for "${goalTitle}", but notification permission is disabled.`,
+              message: `Changes saved for "${goalTitle}", but notification permission is disabled. Allow notifications to receive reminders.`,
               variant: 'warning',
               icon: 'notifications-off-outline',
+              actions: [
+                { text: 'Later', style: 'cancel' },
+                {
+                  text:
+                    notificationPermission?.canAskAgain === false
+                      ? 'Open Settings'
+                      : 'Allow Notifications',
+                  style: 'primary',
+                  onPress: async () => {
+                    await requestNotificationPermission();
+                  },
+                },
+              ],
             });
             return;
           }

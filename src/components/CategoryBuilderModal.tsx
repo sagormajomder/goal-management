@@ -20,6 +20,7 @@ import { useNotification } from '../context/NotificationContext';
 import { useTheme } from '../context/ThemeContext';
 import {
   CategoryIconType,
+  ensureVisibleOnSurface,
   extractLatestEmoji,
   getContrastTextColor,
 } from '../utils/categoryAppearance';
@@ -86,7 +87,7 @@ export const CategoryBuilderModal: React.FC<CategoryBuilderModalProps> = ({
   const insets = useSafeAreaInsets();
   const { addCategory, editCategory } = useGoals();
   const { showToast } = useNotification();
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const styles = React.useMemo(() => createStyles(theme), [theme]);
 
   const isEdit = Boolean(initialCategory);
@@ -202,6 +203,7 @@ export const CategoryBuilderModal: React.FC<CategoryBuilderModalProps> = ({
 
   const isUsingCustomColor = !NEON_COLORS.includes(color.toLowerCase());
   const contrastColor = getContrastTextColor(color);
+  const visibleSelectedIconColor = ensureVisibleOnSurface(color, isDark);
 
   return (
     <Modal
@@ -412,7 +414,9 @@ export const CategoryBuilderModal: React.FC<CategoryBuilderModalProps> = ({
                         name={presetIcon as any}
                         size={18}
                         color={
-                          isSelected ? color : theme.colors.textSecondary
+                          isSelected
+                            ? visibleSelectedIconColor
+                            : theme.colors.textSecondary
                         }
                       />
                     </Pressable>

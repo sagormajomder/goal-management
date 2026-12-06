@@ -489,7 +489,7 @@ export function parseAndValidateBackup(rawText: string): ParseBackupResult {
       categories,
       longestStreak,
       ...(themePreference ? { themePreference } : {}),
-      ...(weekendDays ? { weekendDays } : { weekendDays: DEFAULT_WEEKEND_DAYS }),
+      ...(weekendDays ? { weekendDays } : {}),
     },
   };
 

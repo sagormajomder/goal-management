@@ -34,6 +34,15 @@ export function resolveWelcomeAccent(
   }
 }
 
+export type WelcomePermissionKey = 'notifications' | 'exactAlarm';
+
+export interface WelcomePermissionSpec {
+  key: WelcomePermissionKey;
+  title: string;
+  description: string;
+  icon: keyof typeof Ionicons.glyphMap;
+}
+
 export interface WelcomeFeatureItem {
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
@@ -49,6 +58,7 @@ export interface WelcomeSlide {
   accentKey: WelcomeAccentKey;
   image: ImageSourcePropType;
   features: WelcomeFeatureItem[];
+  permissions?: WelcomePermissionSpec[];
 }
 
 export const WELCOME_SLIDES: WelcomeSlide[] = [
@@ -57,7 +67,7 @@ export const WELCOME_SLIDES: WelcomeSlide[] = [
     badge: 'WELCOME',
     title: 'Turn Every Ambition Into Action',
     subtitle:
-      'Manage one-time milestones and flexible repeat habits in one place—with starter goals dated from today ready to explore.',
+      'Manage one-time milestones and flexible repeat habits in one place—with starter goals ready to explore.',
     accentKey: 'cyan',
     image: require('../../assets/images/welcome/welcome-goals.jpg'),
     features: [
@@ -78,7 +88,8 @@ export const WELCOME_SLIDES: WelcomeSlide[] = [
       {
         icon: 'sparkles-outline',
         title: 'Starter Goals Ready',
-        description: 'Six one-time and repeat goals are pre-loaded.',
+        description:
+          'New installs include six one-time and repeat goals so you can explore right away.',
         accentKey: 'indigo',
       },
     ],
@@ -110,7 +121,7 @@ export const WELCOME_SLIDES: WelcomeSlide[] = [
         icon: 'flash-outline',
         title: 'Quick-Tap Focus Board',
         description:
-          'Surface your top 3 pending goals on Home and complete them with a single tap.',
+          'Surface your top 3 scheduled goals for today on Home and complete them with a single tap.',
         accentKey: 'emerald',
       },
     ],
@@ -140,9 +151,9 @@ export const WELCOME_SLIDES: WelcomeSlide[] = [
       },
       {
         icon: 'stats-chart-outline',
-        title: '7 / 30 / 365-Day & Grouped Logs',
+        title: 'Streaks, Adherence & Logs',
         description:
-          'Review All, Weekly, or Monthly collapsible completion logs and remove mistakes anytime.',
+          'Track per-goal streak, adherence %, and 7 / 30 / 365-day All, Weekly, or Monthly collapsible logs.',
         accentKey: 'indigo',
       },
     ],
@@ -158,9 +169,9 @@ export const WELCOME_SLIDES: WelcomeSlide[] = [
     features: [
       {
         icon: 'notifications-outline',
-        title: 'Multiple Distinct Reminders',
+        title: 'Smart & Synced Reminders',
         description:
-          'Add multiple schedules per goal—Once, Daily, Weekly, Monthly (1st–31st), or 1 day / 1 week before.',
+          'Add up to 10 reminders per goal—Once, Daily, Weekly, Monthly, or Match Repeat with lead-time offsets.',
         accentKey: 'indigo',
       },
       {
@@ -178,35 +189,51 @@ export const WELCOME_SLIDES: WelcomeSlide[] = [
         accentKey: 'emerald',
       },
     ],
+    permissions: [
+      {
+        key: 'notifications',
+        title: 'Notifications',
+        description:
+          'Deliver scheduled local reminders for your goals and repeat habits.',
+        icon: 'notifications-outline',
+      },
+      {
+        key: 'exactAlarm',
+        title: 'Exact Reminder Timing',
+        description:
+          'Allow Alarms & reminders on Android so alerts arrive right on time.',
+        icon: 'alarm-outline',
+      },
+    ],
   },
   {
     id: 'customize',
     badge: 'PERSONALIZE',
     title: 'Tailored to Your Workflow',
     subtitle:
-      'Organize every goal your way with custom categories, fast search & sorting, and Light or Dark themes.',
+      'Organize goals with custom categories, fast filters, Light/Dark themes, and portable local JSON backups.',
     accentKey: 'purple',
     image: require('../../assets/images/welcome/welcome-customize.jpg'),
     features: [
       {
         icon: 'pricetags-outline',
-        title: 'Custom Categories & Emojis',
+        title: 'Categories, Themes & Weekends',
         description:
-          'Use Personal, Work, Health & Finance—or craft custom categories with any color, icon, or emoji.',
+          'Craft custom categories with icons, emojis & colors, switch Light/Dark modes, and set your country’s Weekends.',
         accentKey: 'purple',
       },
       {
         icon: 'search-outline',
-        title: 'Search, Filter & Priority Sort',
+        title: 'Search, Type Filter & Sort',
         description:
-          'Find goals fast in All Goals by keyword, Pending/Completed status, Newest, or Priority.',
+          'Find goals fast in All Goals by keyword, Pending/Completed, Normal/Repeat type, Newest, or Priority.',
         accentKey: 'cyan',
       },
       {
-        icon: 'contrast-outline',
-        title: 'System, Light & Dark Modes',
+        icon: 'shield-checkmark-outline',
+        title: 'JSON Backup & 100% Privacy',
         description:
-          'Switch themes anytime in Settings—where you can also revisit this App Guide anytime.',
+          'Export, share, merge, or restore JSON backups anytime—100% offline with zero accounts, ads, or tracking.',
         accentKey: 'gold',
       },
     ],

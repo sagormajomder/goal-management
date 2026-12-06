@@ -15,7 +15,7 @@ import { Goal, useGoals } from '../../context/GoalContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useTheme } from '../../context/ThemeContext';
 import { ensureVisibleOnSurface } from '../../utils/categoryAppearance';
-import { parseValidDate, toLocalDateKey } from '../../utils/dateUtils';
+import { getLatestValidDate } from '../../utils/dateUtils';
 import {
   formatDateKeyLabel,
   formatRemindersBadgeSummary,
@@ -32,7 +32,7 @@ type GoalTypeFilter = 'all' | 'normal' | 'repeat';
 type SortType = 'newest' | 'priority';
 
 export default function AllGoalsScreen() {
-  const { goals, toggleComplete, deleteGoal, categories, weekendDays } = useGoals();
+  const { goals, toggleComplete, deleteGoal, categories, weekendDays, currentDateKey } = useGoals();
   const { showNotification, showToast } = useNotification();
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
@@ -79,7 +79,7 @@ export default function AllGoalsScreen() {
     [categories],
   );
 
-  const todayKey = toLocalDateKey(new Date());
+  const todayKey = currentDateKey;
 
   const repeatStatsByGoalId = useMemo(() => {
     const map = new Map<string, ReturnType<typeof computeGoalRepeatStats>>();
@@ -363,12 +363,9 @@ export default function AllGoalsScreen() {
                   )}
 
                 {!item.isRecurring &&
-                  item.completed &&
                   item.completedDates &&
                   item.completedDates.length > 0 && (() => {
-                    const lastDate = parseValidDate(
-                      item.completedDates[item.completedDates.length - 1],
-                    );
+                    const lastDate = getLatestValidDate(item.completedDates);
                     if (!lastDate) return null;
                     return (
                       <Text style={styles.completedDate}>
@@ -506,11 +503,15 @@ export default function AllGoalsScreen() {
             <Text style={styles.emptySubtitle}>
               {search
                 ? 'Try revising your search keyword'
-                : filter !== 'all'
-                  ? `You have no ${filter} goals yet.`
-                  : 'Start your productivity journey by adding your first goal!'}
+                : filter === 'pending' && goals.length > 0
+                  ? 'No goals are pending for today. Switch to All to view upcoming repeat goals.'
+                  : filter !== 'all'
+                    ? `You have no ${filter} goals yet.`
+                    : typeFilter !== 'all'
+                      ? `You have no ${typeFilter} goals yet.`
+                      : 'Start your productivity journey by adding your first goal!'}
             </Text>
-            {filter === 'all' && !search && (
+            {filter === 'all' && typeFilter === 'all' && !search && (
               <Pressable
                 onPress={() => router.push('/add' as any)}
                 style={styles.emptyAddButton}>

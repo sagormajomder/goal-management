@@ -22,7 +22,6 @@ import {
   isDuplicateReminder,
   isReminderExpired,
 } from '../utils/reminderFormatting';
-import { ensureNotificationPermissionsAsync } from '../utils/reminderNotifications';
 
 interface ReminderModalProps {
   visible: boolean;
@@ -91,7 +90,6 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
 
     setDraft(initial);
     setDraftError('');
-    ensureNotificationPermissionsAsync().catch(() => {});
   }, [visible, mode, value, isRecurring]);
 
   const handleSave = () => {

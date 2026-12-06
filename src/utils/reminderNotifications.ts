@@ -12,7 +12,8 @@ import {
 } from './reminderFormatting';
 import { computeGoalRepeatStats } from './repeatSchedule';
 
-export const GOAL_REMINDER_CHANNEL_ID = 'goal-reminders';
+export const GOAL_REMINDER_CHANNEL_ID = 'goal-reminders-v2';
+const LEGACY_GOAL_REMINDER_CHANNEL_ID = 'goal-reminders';
 
 const DEFAULT_ANDROID_HORIZON = 18;
 const IOS_SAFE_TOTAL_NOTIFICATIONS = 54;
@@ -54,10 +55,19 @@ export async function setupNotificationChannelAsync(): Promise<void> {
   if (Platform.OS !== 'android' || isChannelConfigured) return;
 
   try {
+    // Remove legacy channel if present so devices don't keep an auto-silenced channel
+    await Notifications.deleteNotificationChannelAsync(
+      LEGACY_GOAL_REMINDER_CHANNEL_ID,
+    ).catch(() => {});
+
     await Notifications.setNotificationChannelAsync(GOAL_REMINDER_CHANNEL_ID, {
       name: 'Goal Reminders',
       description: 'Scheduled reminders for your goals and repeat habits',
       importance: Notifications.AndroidImportance.HIGH,
+      audioAttributes: {
+        usage: Notifications.AndroidAudioUsage.NOTIFICATION,
+        contentType: Notifications.AndroidAudioContentType.SONIFICATION,
+      },
       vibrationPattern: [0, 250, 200, 250],
       lightColor: '#06b6d4',
       enableVibrate: true,
@@ -283,10 +293,7 @@ function buildNotificationContent(
     ...(Platform.OS === 'android'
       ? {
           color: '#06b6d4',
-          priority:
-            goal.priority === 'high'
-              ? Notifications.AndroidNotificationPriority.HIGH
-              : Notifications.AndroidNotificationPriority.DEFAULT,
+          priority: Notifications.AndroidNotificationPriority.HIGH,
         }
       : {
           interruptionLevel:
@@ -653,7 +660,10 @@ export async function reconcileAllGoalRemindersAsync(params: {
     return { updatedGoals: params.goals, changed: false };
   }
 
-  const scheduledIdsSet = new Set(scheduledRequests.map((req) => req.identifier));
+  const scheduledRequestsById = new Map(
+    scheduledRequests.map((req) => [req.identifier, req]),
+  );
+  const scheduledIdsSet = new Set(scheduledRequestsById.keys());
   const now = new Date();
   const todayKey = toLocalDateKey(now);
 
@@ -728,6 +738,21 @@ export async function reconcileAllGoalRemindersAsync(params: {
     if (!needsReschedule) {
       for (const rem of reminders) {
         const storedIds = rem.notificationIds ?? [];
+        const hasOutdatedChannel =
+          Platform.OS === 'android' &&
+          storedIds.some((id) => {
+            const trigger = scheduledRequestsById.get(id)?.trigger;
+            return (
+              trigger &&
+              typeof trigger === 'object' &&
+              'channelId' in trigger &&
+              trigger.channelId !== GOAL_REMINDER_CHANNEL_ID
+            );
+          });
+        if (hasOutdatedChannel) {
+          needsReschedule = true;
+          break;
+        }
         const liveCount = storedIds.filter((id) => scheduledIdsSet.has(id)).length;
         const isRolling = isRollingHorizonReminder(
           rem,
@@ -773,12 +798,13 @@ export async function reconcileAllGoalRemindersAsync(params: {
             break;
           }
         } else {
-          const expectedCount =
-            rem.frequency === 'weekly'
+          const expectedCount = rem.matchRepeatSchedule
+            ? repeatStats?.config.unit === 'week'
+              ? Math.max(1, new Set((repeatStats.config.weekdays ?? []).filter((d) => d >= 1 && d <= 7)).size)
+              : 1
+            : rem.frequency === 'weekly'
               ? Math.max(1, new Set((rem.weekdays ?? []).filter((d) => d >= 1 && d <= 7)).size)
-              : rem.matchRepeatSchedule && repeatStats?.config.unit === 'week'
-                ? Math.max(1, new Set((repeatStats.config.weekdays ?? []).filter((d) => d >= 1 && d <= 7)).size)
-                : 1;
+              : 1;
           if (liveCount < expectedCount) {
             needsReschedule = true;
             break;

@@ -3,6 +3,7 @@ const path = require('path');
 const {
   AndroidConfig,
   withAndroidManifest,
+  withAppBuildGradle,
   withDangerousMod,
   withMainApplication,
 } = require('expo/config-plugins');
@@ -119,7 +120,11 @@ class ReliablePresentationDelegate(
       val request = notification.notificationRequest
       val tag = request.identifier
       val id = getNotifyId(request)
-      compatManager.notify(tag, id, androidNotification)
+      runCatching {
+        compatManager.notify(tag, id, androidNotification)
+      }.onFailure { t ->
+        Log.w("ReliableNotifications", "Failed to post notification (permission may be revoked)", t)
+      }
     }
   }
 
@@ -147,6 +152,10 @@ class ReliableNotificationsService : NotificationsService() {
 
   override fun onReceive(context: Context, intent: Intent?) {
     val pendingIntent = goAsync()
+    // ProcessLifecycleOwner.currentState must be read on the main thread
+    val isForeground = runCatching {
+      ExpoHandlingDelegate(context).isAppInForeground()
+    }.getOrDefault(false)
     val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
     val wakeLock = runCatching {
       powerManager?.newWakeLock(
@@ -160,7 +169,7 @@ class ReliableNotificationsService : NotificationsService() {
 
     thread {
       try {
-        intent?.let { handleIntent(context, it) }
+        intent?.let { handleIntentWithForegroundState(context, it, isForeground) }
       } catch (t: Throwable) {
         Log.e("ReliableNotifications", "Error handling notification intent", t)
       } finally {
@@ -175,13 +184,17 @@ class ReliableNotificationsService : NotificationsService() {
   }
 
   override fun handleIntent(context: Context, intent: Intent) {
+    handleIntentWithForegroundState(context, intent, false)
+  }
+
+  private fun handleIntentWithForegroundState(
+    context: Context,
+    intent: Intent,
+    isForeground: Boolean,
+  ) {
     if (intent.action == NOTIFICATION_EVENT_ACTION) {
       val eventType = intent.getStringExtra(EVENT_TYPE_KEY)
       if (eventType == "trigger") {
-        val isForeground = runCatching {
-          ExpoHandlingDelegate(context).isAppInForeground()
-        }.getOrDefault(false)
-
         if (!isForeground) {
           val identifier = intent.extras?.getString(IDENTIFIER_KEY)
           if (!identifier.isNullOrEmpty()) {
@@ -294,6 +307,17 @@ module.exports = function withReliableNotifications(config) {
     ensurePermission(modConfig.modResults, 'android.permission.SCHEDULE_EXACT_ALARM');
     ensurePermission(modConfig.modResults, 'android.permission.WAKE_LOCK');
     upsertReliableReceiver(modConfig.modResults);
+    return modConfig;
+  });
+
+  config = withAppBuildGradle(config, (modConfig) => {
+    const dependency = 'compileOnly("io.github.expo.pika:pika-api:1.1.0")';
+    if (!modConfig.modResults.contents.includes('io.github.expo.pika:pika-api')) {
+      modConfig.modResults.contents = modConfig.modResults.contents.replace(
+        /dependencies\s*\{/,
+        `dependencies {\n    ${dependency}`,
+      );
+    }
     return modConfig;
   });
 
