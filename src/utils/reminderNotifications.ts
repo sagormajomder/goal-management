@@ -22,6 +22,8 @@ const MONTHLY_FALLBACK_HORIZON = 6;
 interface ExactAlarmNativeModule {
   canScheduleExactAlarms?: () => Promise<boolean>;
   openExactAlarmSettings?: () => Promise<boolean>;
+  isIgnoringBatteryOptimizations?: () => Promise<boolean>;
+  openBatteryOptimizationSettings?: () => Promise<boolean>;
 }
 
 const GoalExactAlarm: ExactAlarmNativeModule | undefined =
@@ -89,6 +91,61 @@ export interface ExactAlarmStatus {
   granted: boolean;
   supported: boolean;
   nativeModuleAvailable: boolean;
+}
+
+export interface BatteryOptimizationStatus {
+  unrestricted: boolean;
+  supported: boolean;
+  nativeModuleAvailable: boolean;
+}
+
+/**
+ * Checks whether Android has exempted the app from battery optimizations ("Unrestricted").
+ */
+export async function getBatteryOptimizationStatusAsync(): Promise<BatteryOptimizationStatus> {
+  if (Platform.OS !== 'android') {
+    return { unrestricted: true, supported: false, nativeModuleAvailable: false };
+  }
+
+  const sdkInt =
+    typeof Platform.Version === 'number'
+      ? Platform.Version
+      : parseInt(String(Platform.Version), 10) || 0;
+
+  if (sdkInt < 23) {
+    return { unrestricted: true, supported: false, nativeModuleAvailable: true };
+  }
+
+  if (!GoalExactAlarm?.isIgnoringBatteryOptimizations) {
+    return { unrestricted: false, supported: true, nativeModuleAvailable: false };
+  }
+
+  try {
+    const unrestricted = await GoalExactAlarm.isIgnoringBatteryOptimizations();
+    return {
+      unrestricted: Boolean(unrestricted),
+      supported: true,
+      nativeModuleAvailable: true,
+    };
+  } catch {
+    return { unrestricted: false, supported: true, nativeModuleAvailable: true };
+  }
+}
+
+/**
+ * Opens Android App Info / Battery settings so the user can choose "Unrestricted".
+ */
+export async function openBatteryOptimizationSettingsAsync(): Promise<boolean> {
+  if (Platform.OS !== 'android') return false;
+  try {
+    if (GoalExactAlarm?.openBatteryOptimizationSettings) {
+      return await GoalExactAlarm.openBatteryOptimizationSettings();
+    }
+    await Linking.openSettings();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

@@ -10,7 +10,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CategoryIcon } from '../../components/CategoryIcon';
+import { CompletionBarChart } from '../../components/CompletionBarChart';
 import { CompletionCalendar } from '../../components/CompletionCalendar';
+import { CompletionInsightsCard } from '../../components/CompletionInsightsCard';
 import { GoalNotFoundView } from '../../components/GoalNotFoundView';
 import { ReminderPermissionBanner } from '../../components/ReminderPermissionBanner';
 import { AppTheme } from '../../components/Theme';
@@ -912,6 +914,23 @@ export default function GoalDetailsScreen() {
                 </View>
               </View>
             )}
+
+            {/* Interactive Period Bar Chart (Week / Month / Quarter / Year) */}
+            <CompletionBarChart
+              completedDates={completedDates}
+              repeatConfig={repeatStats?.config ?? null}
+              skippedDates={goal.skippedDates}
+              createdAt={goal.createdAt}
+              accentColor={visibleCategoryColor}
+            />
+
+            {/* Tabbed Visual Insights (Heatmap / Weekday Rhythm / Breakdown & Pace) */}
+            <CompletionInsightsCard
+              completedDates={completedDates}
+              repeatConfig={repeatStats?.config ?? null}
+              skippedDates={goal.skippedDates}
+              completionTargetCount={repeatStats?.completionTargetCount ?? null}
+            />
 
             {/* Completion Calendar (Single-goal monthly view with past-day toggling) */}
             <CompletionCalendar

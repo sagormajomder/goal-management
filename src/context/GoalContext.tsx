@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useCallback, useContext, useState, useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
@@ -28,6 +28,13 @@ import {
 import type { GoalBackupPayload } from '../utils/dataBackup';
 import { createDefaultGoals } from '../data/defaultGoals';
 import {
+  SyncCategoryRecord,
+  SyncDataPayload,
+  SyncGoalRecord,
+  SyncTombstones,
+} from '../types/sync';
+import { getClockAdjustedNow } from '../utils/googleDriveSync';
+import {
   cancelGoalNotificationsAsync,
   collectAllGoalNotificationIds,
   ensureNotificationPermissionsAsync,
@@ -46,6 +53,7 @@ export interface Category {
   iconType?: CategoryIconType;
   color: string; // Hex color code
   isCustom?: boolean;
+  updatedAt?: string;
 }
 
 export interface Goal {
@@ -56,6 +64,7 @@ export interface Goal {
   priority: 'low' | 'medium' | 'high';
   category: string; // ID of the Category
   createdAt: string;
+  updatedAt?: string;
   isRecurring: boolean; // Kept for storage & backup backwards compatibility (labeled "Repeat" in UI)
   hasRecurringHistory?: boolean;
   repeatConfig?: RepeatConfig;
@@ -63,6 +72,10 @@ export interface Goal {
   completedDates: string[]; // ISO timestamps of completions
   reminders?: GoalReminder[];
   reminder?: GoalReminder; // Legacy single reminder field (auto-migrated on load)
+  completionAddedAt?: Record<string, string>;
+  completionTombstones?: Record<string, string>;
+  skipAddedAt?: Record<string, string>;
+  skipTombstones?: Record<string, string>;
 }
 
 export interface GoalMutationResult {
@@ -137,6 +150,14 @@ interface GoalContextType {
     mode: ImportDataMode,
   ) => Promise<ImportDataResult>;
   syncGoalReminders: (forceRescheduleAll?: boolean) => Promise<void>;
+  localMutationVersion: number;
+  hasUserModifiedLocalData: boolean;
+  getSyncDataPayload: () => SyncDataPayload;
+  applySyncedPayload: (
+    payload: SyncDataPayload,
+    options?: { markAsUserModified?: boolean },
+  ) => Promise<void>;
+  clearAllLocalDataForSignOut: () => Promise<void>;
 }
 
 const GoalContext = createContext<GoalContextType | undefined>(undefined);
@@ -147,6 +168,9 @@ const STREAK_STORAGE_KEY = '@longest_streak_val_v2';
 const DEFAULT_GOALS_SEEDED_KEY = '@default_goals_seeded_v1';
 const INSTALL_DATE_KEY = '@app_install_date_v1';
 const WEEKEND_DAYS_STORAGE_KEY = '@weekend_days_v1';
+const SYNC_TOMBSTONES_KEY = '@sync_tombstones_v1';
+const WEEKEND_UPDATED_AT_KEY = '@weekend_days_updated_at_v1';
+const USER_MODIFIED_LOCAL_DATA_KEY = '@user_modified_local_data_v1';
 
 // Get local date string YYYY-MM-DD safely
 const getLocalDateString = (isoString?: string): string | null => {
@@ -194,6 +218,8 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [currentStreak, setCurrentStreak] = useState<number>(0);
   const [longestStreak, setLongestStreak] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
+  const [localMutationVersion, setLocalMutationVersion] = useState<number>(0);
+  const [hasUserModifiedLocalData, setHasUserModifiedLocalData] = useState<boolean>(false);
   const longestStreakRef = useRef<number>(0);
   const lastSyncedDateRef = useRef<string>(toLocalDateKey(new Date()));
   const lastReconcileAtRef = useRef<number>(0);
@@ -202,6 +228,10 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const inFlightToggleIdsRef = useRef<Set<string>>(new Set());
   const goalsRef = useRef<Goal[]>([]);
   const categoriesRef = useRef<Category[]>(DEFAULT_CATEGORIES);
+  const weekendDaysRef = useRef<number[]>(DEFAULT_WEEKEND_DAYS);
+  const weekendDaysUpdatedAtRef = useRef<string>(new Date(0).toISOString());
+  const tombstonesRef = useRef<SyncTombstones>({ goals: {}, categories: {} });
+  const hasUserModifiedRef = useRef<boolean>(false);
 
   useEffect(() => {
     goalsRef.current = goals;
@@ -210,6 +240,20 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     categoriesRef.current = categories;
   }, [categories]);
+
+  const markUserMutation = async () => {
+    if (!hasUserModifiedRef.current) {
+      hasUserModifiedRef.current = true;
+      setHasUserModifiedLocalData(true);
+      await AsyncStorage.setItem(USER_MODIFIED_LOCAL_DATA_KEY, 'true').catch(() => {});
+    }
+    setLocalMutationVersion((v) => v + 1);
+  };
+
+  const persistTombstones = async (next: SyncTombstones) => {
+    tombstonesRef.current = next;
+    await AsyncStorage.setItem(SYNC_TOMBSTONES_KEY, JSON.stringify(next));
+  };
 
   const getCategoryLabel = (categoryId: string) =>
     categoriesRef.current.find(c => c.id === categoryId)?.label ?? 'Personal';
@@ -247,6 +291,9 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
           hasSeededDefaults,
           storedInstallDate,
           storedWeekendDays,
+          storedTombstones,
+          storedWeekendUpdatedAt,
+          storedUserModified,
         ] = await Promise.all([
           AsyncStorage.getItem(GOALS_STORAGE_KEY),
           AsyncStorage.getItem(CATEGORIES_STORAGE_KEY),
@@ -254,11 +301,32 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
           AsyncStorage.getItem(DEFAULT_GOALS_SEEDED_KEY),
           AsyncStorage.getItem(INSTALL_DATE_KEY),
           AsyncStorage.getItem(WEEKEND_DAYS_STORAGE_KEY),
+          AsyncStorage.getItem(SYNC_TOMBSTONES_KEY),
+          AsyncStorage.getItem(WEEKEND_UPDATED_AT_KEY),
+          AsyncStorage.getItem(USER_MODIFIED_LOCAL_DATA_KEY),
         ]);
+
+        if (storedTombstones) {
+          try {
+            const parsedTombs = JSON.parse(storedTombstones) as Partial<SyncTombstones>;
+            tombstonesRef.current = {
+              goals: parsedTombs?.goals ?? {},
+              categories: parsedTombs?.categories ?? {},
+            };
+          } catch {
+            tombstonesRef.current = { goals: {}, categories: {} };
+          }
+        }
+
+        if (storedWeekendUpdatedAt && parseValidDate(storedWeekendUpdatedAt)) {
+          weekendDaysUpdatedAtRef.current = storedWeekendUpdatedAt;
+        }
 
         const parsedWeekendDays = safeParseArray<number>(storedWeekendDays);
         if (parsedWeekendDays !== null) {
-          setWeekendDaysState(normalizeWeekendDays(parsedWeekendDays));
+          const normalizedW = normalizeWeekendDays(parsedWeekendDays);
+          weekendDaysRef.current = normalizedW;
+          setWeekendDaysState(normalizedW);
         }
 
         const parsedCategories = safeParseArray<Category>(storedCategories);
@@ -285,6 +353,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
             const { reminder: _legacy, ...rest } = g;
             return {
               ...rest,
+              updatedAt: g.updatedAt || g.createdAt || new Date().toISOString(),
               ...(normalizedReminders.length > 0 ? { reminders: normalizedReminders } : {}),
             };
           });
@@ -292,12 +361,28 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
           goalsRef.current = loadedGoals;
           setGoals(loadedGoals);
 
+          // Upgrade guard: existing users upgrading from pre-sync versions with real goals/completions count as user-modified
+          const inferredModified =
+            storedUserModified === 'true' ||
+            loadedGoals.some(
+              (g) =>
+                !g.id.startsWith('starter_') ||
+                g.completed ||
+                (g.completedDates?.length ?? 0) > 0,
+            ) ||
+            Boolean(parsedCategories?.some((c) => c.isCustom));
+          hasUserModifiedRef.current = inferredModified;
+          setHasUserModifiedLocalData(inferredModified);
+
           const writes: [string, string][] = [];
           if (migrated) {
             writes.push([GOALS_STORAGE_KEY, JSON.stringify(loadedGoals)]);
           }
           if (hasSeededDefaults !== 'true') {
             writes.push([DEFAULT_GOALS_SEEDED_KEY, 'true']);
+          }
+          if (inferredModified && storedUserModified !== 'true') {
+            writes.push([USER_MODIFIED_LOCAL_DATA_KEY, 'true']);
           }
           if (writes.length > 0) {
             await AsyncStorage.multiSet(writes);
@@ -308,9 +393,14 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const validInstallDate = Number.isNaN(installDate.getTime())
             ? new Date()
             : installDate;
-          loadedGoals = createDefaultGoals(validInstallDate);
+          loadedGoals = createDefaultGoals(validInstallDate).map((g) => ({
+            ...g,
+            updatedAt: g.createdAt,
+          }));
           goalsRef.current = loadedGoals;
           setGoals(loadedGoals);
+          hasUserModifiedRef.current = false;
+          setHasUserModifiedLocalData(false);
 
           await AsyncStorage.multiSet([
             [GOALS_STORAGE_KEY, JSON.stringify(loadedGoals)],
@@ -608,6 +698,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     repeatConfig?: RepeatConfig,
   ): Promise<GoalMutationResult> => {
     const now = new Date();
+    const nowIso = getClockAdjustedNow().toISOString();
     const resolvedRepeatConfig = isRecurring
       ? normalizeRepeatConfig(repeatConfig ?? createDefaultRepeatConfig(now), now)
       : undefined;
@@ -621,6 +712,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       priority,
       category: categoryId,
       createdAt: now.toISOString(),
+      updatedAt: nowIso,
       isRecurring,
       hasRecurringHistory: isRecurring,
       ...(resolvedRepeatConfig ? { repeatConfig: resolvedRepeatConfig } : {}),
@@ -644,6 +736,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const updatedGoals = [...goalsRef.current, finalGoal];
     await updateGoalsState(updatedGoals);
+    await markUserMutation();
     return { goal: finalGoal, notificationStatus };
   };
 
@@ -662,6 +755,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     await cancelGoalNotificationsAsync(collectAllGoalNotificationIds(existingGoal));
 
+    const nowIso = getClockAdjustedNow().toISOString();
     const wasRecurring = existingGoal.isRecurring;
     let completedDates = existingGoal.completedDates || [];
     const hasRecurringHistory = Boolean(
@@ -700,6 +794,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       description: description.trim(),
       priority,
       category: categoryId,
+      updatedAt: nowIso,
       isRecurring,
       hasRecurringHistory,
       ...(resolvedRepeatConfig ? { repeatConfig: resolvedRepeatConfig } : {}),
@@ -722,6 +817,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const updatedGoals = goalsRef.current.map(goal => (goal.id === id ? updatedGoal : goal));
     await updateGoalsState(updatedGoals);
+    await markUserMutation();
     return { goal: updatedGoal, notificationStatus };
   };
 
@@ -733,8 +829,17 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
         await cancelGoalNotificationsAsync(ids);
       }
     }
+    const nowIso = getClockAdjustedNow().toISOString();
+    await persistTombstones({
+      ...tombstonesRef.current,
+      goals: {
+        ...tombstonesRef.current.goals,
+        [id]: nowIso,
+      },
+    });
     const updatedGoals = goalsRef.current.filter(goal => goal.id !== id);
     await updateGoalsState(updatedGoals);
+    await markUserMutation();
   };
 
   const toggleComplete = async (id: string) => {
@@ -745,6 +850,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     inFlightToggleIdsRef.current.add(id);
     try {
+      const nowIso = getClockAdjustedNow().toISOString();
       let updatedTarget: Goal | null = null;
 
       const updatedGoals = goalsRef.current.map(goal => {
@@ -752,17 +858,31 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
           let completedDates = goal.completedDates || [];
           let skippedDates = goal.skippedDates;
           let nextCompleted = !goal.completed;
+          const nextCompletionAddedAt = { ...(goal.completionAddedAt ?? {}) };
+          const nextCompletionTombstones = { ...(goal.completionTombstones ?? {}) };
+          const nextSkipAddedAt = { ...(goal.skipAddedAt ?? {}) };
+          const nextSkipTombstones = { ...(goal.skipTombstones ?? {}) };
 
           if (goal.isRecurring) {
             if (goal.completed) {
               // Uncomplete today: remove today's entries
               completedDates = completedDates.filter(d => getLocalDateString(d) !== todayStr);
               nextCompleted = false;
+              if (todayStr) {
+                delete nextCompletionAddedAt[todayStr];
+                nextCompletionTombstones[todayStr] = nowIso;
+              }
             } else {
               // Complete today: add current timestamp and clear any skip for today
               completedDates = [...completedDates, new Date().toISOString()];
-              if (todayStr && skippedDates?.includes(todayStr)) {
-                skippedDates = skippedDates.filter(d => d !== todayStr);
+              if (todayStr) {
+                nextCompletionAddedAt[todayStr] = nowIso;
+                delete nextCompletionTombstones[todayStr];
+                if (skippedDates?.includes(todayStr)) {
+                  skippedDates = skippedDates.filter(d => d !== todayStr);
+                  delete nextSkipAddedAt[todayStr];
+                  nextSkipTombstones[todayStr] = nowIso;
+                }
               }
               nextCompleted = true;
             }
@@ -770,19 +890,46 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
             // Converted back to standard from repeat: preserve past history
             if (nextCompleted) {
               completedDates = [...completedDates, new Date().toISOString()];
+              if (todayStr) {
+                nextCompletionAddedAt[todayStr] = nowIso;
+                delete nextCompletionTombstones[todayStr];
+              }
             } else {
               completedDates = completedDates.filter(d => getLocalDateString(d) !== todayStr);
+              if (todayStr) {
+                delete nextCompletionAddedAt[todayStr];
+                nextCompletionTombstones[todayStr] = nowIso;
+              }
             }
           } else {
             // Pure standard goals
             completedDates = nextCompleted ? [new Date().toISOString()] : [];
+            if (todayStr) {
+              if (nextCompleted) {
+                nextCompletionAddedAt[todayStr] = nowIso;
+                delete nextCompletionTombstones[todayStr];
+              } else {
+                for (const prevIso of goal.completedDates ?? []) {
+                  const prevKey = getLocalDateString(prevIso);
+                  if (prevKey) {
+                    delete nextCompletionAddedAt[prevKey];
+                    nextCompletionTombstones[prevKey] = nowIso;
+                  }
+                }
+              }
+            }
           }
 
           updatedTarget = {
             ...goal,
+            updatedAt: nowIso,
             completed: nextCompleted,
             completedDates,
             ...(skippedDates ? { skippedDates } : {}),
+            completionAddedAt: nextCompletionAddedAt,
+            completionTombstones: nextCompletionTombstones,
+            skipAddedAt: nextSkipAddedAt,
+            skipTombstones: nextSkipTombstones,
           };
           return updatedTarget;
         }
@@ -795,11 +942,13 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
           await updateGoalsState(
             updatedGoals.map(g => (g.id === id ? syncedGoal : g)),
           );
+          await markUserMutation();
           return;
         }
       }
 
       await updateGoalsState(updatedGoals);
+      await markUserMutation();
     } finally {
       inFlightToggleIdsRef.current.delete(id);
     }
@@ -818,6 +967,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const targetGoal = goalsRef.current.find(g => g.id === id);
     if (!targetGoal) return;
 
+    const nowIso = getClockAdjustedNow().toISOString();
     let updatedTarget: Goal | null = null;
     const updatedGoals = goalsRef.current.map(goal => {
       if (goal.id !== id) return goal;
@@ -825,6 +975,10 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const prevDates = goal.completedDates || [];
       let nextDates: string[];
       let nextSkipped = goal.skippedDates;
+      const nextCompletionAddedAt = { ...(goal.completionAddedAt ?? {}) };
+      const nextCompletionTombstones = { ...(goal.completionTombstones ?? {}) };
+      const nextSkipAddedAt = { ...(goal.skipAddedAt ?? {}) };
+      const nextSkipTombstones = { ...(goal.skipTombstones ?? {}) };
 
       if (completed) {
         const alreadyHasDate = prevDates.some(d => getLocalDateString(d) === dateKey);
@@ -837,11 +991,17 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
               : (dateKeyToLocalDate(dateKey, 12, 0)?.toISOString() ?? new Date().toISOString());
           nextDates = [...prevDates, timestamp];
         }
+        nextCompletionAddedAt[dateKey] = nowIso;
+        delete nextCompletionTombstones[dateKey];
         if (nextSkipped?.includes(dateKey)) {
           nextSkipped = nextSkipped.filter(d => d !== dateKey);
+          delete nextSkipAddedAt[dateKey];
+          nextSkipTombstones[dateKey] = nowIso;
         }
       } else {
         nextDates = prevDates.filter(d => getLocalDateString(d) !== dateKey);
+        delete nextCompletionAddedAt[dateKey];
+        nextCompletionTombstones[dateKey] = nowIso;
       }
 
       const doneToday = goal.isRecurring
@@ -852,9 +1012,14 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       updatedTarget = {
         ...goal,
+        updatedAt: nowIso,
         completedDates: nextDates,
         completed: doneToday,
         ...(nextSkipped ? { skippedDates: nextSkipped } : {}),
+        completionAddedAt: nextCompletionAddedAt,
+        completionTombstones: nextCompletionTombstones,
+        skipAddedAt: nextSkipAddedAt,
+        skipTombstones: nextSkipTombstones,
       };
       return updatedTarget;
     });
@@ -865,11 +1030,13 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
         await updateGoalsState(
           updatedGoals.map(g => (g.id === id ? syncedGoal : g)),
         );
+        await markUserMutation();
         return;
       }
     }
 
     await updateGoalsState(updatedGoals);
+    await markUserMutation();
   };
 
   // Toggle skipped/rest status for a past or today scheduled dateKey
@@ -881,16 +1048,26 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const targetGoal = goalsRef.current.find(g => g.id === id);
     if (!targetGoal) return;
 
+    const nowIso = getClockAdjustedNow().toISOString();
     let updatedTarget: Goal | null = null;
     const updatedGoals = goalsRef.current.map(goal => {
       if (goal.id !== id) return goal;
       const existingSkipped = goal.skippedDates ?? [];
       const isCurrentlySkipped = existingSkipped.includes(dateKey);
+      const nextSkipAddedAt = { ...(goal.skipAddedAt ?? {}) };
+      const nextSkipTombstones = { ...(goal.skipTombstones ?? {}) };
+      const nextCompletionAddedAt = { ...(goal.completionAddedAt ?? {}) };
+      const nextCompletionTombstones = { ...(goal.completionTombstones ?? {}) };
 
       if (isCurrentlySkipped) {
+        delete nextSkipAddedAt[dateKey];
+        nextSkipTombstones[dateKey] = nowIso;
         updatedTarget = {
           ...goal,
+          updatedAt: nowIso,
           skippedDates: existingSkipped.filter(d => d !== dateKey),
+          skipAddedAt: nextSkipAddedAt,
+          skipTombstones: nextSkipTombstones,
         };
         return updatedTarget;
       }
@@ -899,15 +1076,27 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const nextCompletedDates = (goal.completedDates ?? []).filter(
         d => getLocalDateString(d) !== dateKey,
       );
+      if ((goal.completedDates ?? []).some(d => getLocalDateString(d) === dateKey)) {
+        delete nextCompletionAddedAt[dateKey];
+        nextCompletionTombstones[dateKey] = nowIso;
+      }
+      nextSkipAddedAt[dateKey] = nowIso;
+      delete nextSkipTombstones[dateKey];
+
       const doneToday = goal.isRecurring
         ? nextCompletedDates.some(d => getLocalDateString(d) === todayStr)
         : goal.completed;
 
       updatedTarget = {
         ...goal,
+        updatedAt: nowIso,
         completedDates: nextCompletedDates,
         completed: doneToday,
         skippedDates: [...existingSkipped, dateKey].sort(),
+        completionAddedAt: nextCompletionAddedAt,
+        completionTombstones: nextCompletionTombstones,
+        skipAddedAt: nextSkipAddedAt,
+        skipTombstones: nextSkipTombstones,
       };
       return updatedTarget;
     });
@@ -918,11 +1107,13 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
         await updateGoalsState(
           updatedGoals.map(g => (g.id === id ? syncedGoal : g)),
         );
+        await markUserMutation();
         return;
       }
     }
 
     await updateGoalsState(updatedGoals);
+    await markUserMutation();
   };
 
   // Delete specific completion event
@@ -931,16 +1122,27 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const previousGoal = goalsRef.current.find(goal => goal.id === id);
     if (!previousGoal) return;
 
+    const nowIso = getClockAdjustedNow().toISOString();
     let updatedTarget: Goal | null = null;
 
     const updatedGoals = goalsRef.current.map(goal => {
       if (goal.id === id) {
         const prevDates = goal.completedDates || [];
         const deletedItem = prevDates[completionIndex];
-        const deletedWasToday = deletedItem
-          ? getLocalDateString(deletedItem) === todayStr
-          : false;
+        const deletedDateKey = deletedItem ? getLocalDateString(deletedItem) : null;
+        const deletedWasToday = deletedDateKey ? deletedDateKey === todayStr : false;
         const completedDates = prevDates.filter((_, idx) => idx !== completionIndex);
+        const nextCompletionAddedAt = { ...(goal.completionAddedAt ?? {}) };
+        const nextCompletionTombstones = { ...(goal.completionTombstones ?? {}) };
+
+        if (
+          deletedDateKey &&
+          !completedDates.some(d => getLocalDateString(d) === deletedDateKey)
+        ) {
+          delete nextCompletionAddedAt[deletedDateKey];
+          nextCompletionTombstones[deletedDateKey] = nowIso;
+        }
+
         const doneToday = goal.isRecurring
           ? completedDates.some(d => getLocalDateString(d) === todayStr)
           : goal.hasRecurringHistory
@@ -951,8 +1153,11 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         updatedTarget = {
           ...goal,
+          updatedAt: nowIso,
           completedDates,
-          completed: doneToday
+          completed: doneToday,
+          completionAddedAt: nextCompletionAddedAt,
+          completionTombstones: nextCompletionTombstones,
         };
         return updatedTarget;
       }
@@ -967,12 +1172,14 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
           await updateGoalsState(
             updatedGoals.map(g => (g.id === id ? syncedGoal : g)),
           );
+          await markUserMutation();
           return;
         }
       }
     }
 
     await updateGoalsState(updatedGoals);
+    await markUserMutation();
   };
 
   // Custom Categories CRUD
@@ -985,6 +1192,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const resolvedIconType: CategoryIconType =
       iconType ?? (isEmojiIcon(icon) ? 'emoji' : 'ionicon');
     const normalizedColor = normalizeHexColor(color) ?? color;
+    const nowIso = getClockAdjustedNow().toISOString();
 
     const newCategory: Category = {
       id: createUniqueId('cat_'),
@@ -993,12 +1201,14 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       iconType: resolvedIconType,
       color: normalizedColor,
       isCustom: true,
+      updatedAt: nowIso,
     };
 
     const updatedCategories = [...categoriesRef.current, newCategory];
     categoriesRef.current = updatedCategories;
     setCategories(updatedCategories);
     await AsyncStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(updatedCategories));
+    await markUserMutation();
     return newCategory;
   };
 
@@ -1015,6 +1225,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const resolvedIconType: CategoryIconType =
       iconType ?? (isEmojiIcon(icon) ? 'emoji' : 'ionicon');
     const normalizedColor = normalizeHexColor(color) ?? color;
+    const nowIso = getClockAdjustedNow().toISOString();
 
     const updatedCategory: Category = {
       ...existing,
@@ -1022,6 +1233,7 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       icon,
       iconType: resolvedIconType,
       color: normalizedColor,
+      updatedAt: nowIso,
     };
 
     const updatedCategories = categoriesRef.current.map(c =>
@@ -1030,12 +1242,22 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
     categoriesRef.current = updatedCategories;
     setCategories(updatedCategories);
     await AsyncStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(updatedCategories));
+    await markUserMutation();
     return updatedCategory;
   };
 
   const deleteCategory = async (id: string) => {
     // Restrict deleting default categories
     if (!categoriesRef.current.find(c => c.id === id)?.isCustom) return;
+
+    const nowIso = getClockAdjustedNow().toISOString();
+    await persistTombstones({
+      ...tombstonesRef.current,
+      categories: {
+        ...tombstonesRef.current.categories,
+        [id]: nowIso,
+      },
+    });
 
     const updatedCategories = categoriesRef.current.filter(c => c.id !== id);
     categoriesRef.current = updatedCategories;
@@ -1044,17 +1266,27 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     // Update goals that utilized this deleted category to fallback to 'personal'
     const updatedGoals = goalsRef.current.map(goal => 
-      goal.category === id ? { ...goal, category: 'personal' } : goal
+      goal.category === id
+        ? { ...goal, category: 'personal', updatedAt: nowIso }
+        : goal
     );
     await updateGoalsState(updatedGoals);
+    await markUserMutation();
   };
 
   const importBackupData = async (
     payload: GoalBackupPayload,
     mode: ImportDataMode,
   ): Promise<ImportDataResult> => {
-    const importedCategories = payload.data.categories;
-    const importedGoals = payload.data.goals;
+    const nowIso = getClockAdjustedNow().toISOString();
+    const importedCategories = payload.data.categories.map((c) => ({
+      ...c,
+      updatedAt: c.updatedAt || nowIso,
+    }));
+    const importedGoals = payload.data.goals.map((g) => ({
+      ...g,
+      updatedAt: g.updatedAt || nowIso,
+    }));
     const importedLongest = Math.max(0, payload.data.longestStreak || 0);
     const currentCategories = categoriesRef.current;
     const currentGoals = goalsRef.current;
@@ -1086,6 +1318,29 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await Promise.all(
         currentGoals.map((g) => cancelGoalNotificationsAsync(collectAllGoalNotificationIds(g))),
       );
+
+      // Record tombstones for replaced goals/custom categories so cloud sync propagates replacements
+      const nextGoalIds = new Set(importedGoals.map((g) => g.id));
+      const nextCatIds = new Set(nextCategories.map((c) => c.id));
+      const nextGoalTombs = { ...tombstonesRef.current.goals };
+      const nextCatTombs = { ...tombstonesRef.current.categories };
+      for (const oldGoal of currentGoals) {
+        if (!nextGoalIds.has(oldGoal.id)) {
+          nextGoalTombs[oldGoal.id] = nowIso;
+        }
+      }
+      for (const oldCat of currentCategories) {
+        if (oldCat.isCustom && !nextCatIds.has(oldCat.id)) {
+          nextCatTombs[oldCat.id] = nowIso;
+        }
+      }
+      for (const g of importedGoals) {
+        delete nextGoalTombs[g.id];
+      }
+      for (const c of nextCategories) {
+        delete nextCatTombs[c.id];
+      }
+      await persistTombstones({ goals: nextGoalTombs, categories: nextCatTombs });
     }
 
     const scheduleImportedGoal = async (rawGoal: Goal): Promise<{
@@ -1192,6 +1447,8 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ? normalizeWeekendDays(payload.data.weekendDays)
         : undefined;
     if (nextWeekendDays) {
+      weekendDaysRef.current = nextWeekendDays;
+      weekendDaysUpdatedAtRef.current = nowIso;
       setWeekendDaysState(nextWeekendDays);
     }
 
@@ -1201,11 +1458,15 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       [STREAK_STORAGE_KEY, nextLongest.toString()],
       [DEFAULT_GOALS_SEEDED_KEY, 'true'],
       ...(nextWeekendDays
-        ? [[WEEKEND_DAYS_STORAGE_KEY, JSON.stringify(nextWeekendDays)] as [string, string]]
+        ? [
+            [WEEKEND_DAYS_STORAGE_KEY, JSON.stringify(nextWeekendDays)] as [string, string],
+            [WEEKEND_UPDATED_AT_KEY, nowIso] as [string, string],
+          ]
         : []),
     ]);
 
     calculateStreak(nextGoals, nextLongest);
+    await markUserMutation();
 
     return {
       goalsAdded,
@@ -1229,9 +1490,178 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const setWeekendDays = async (days: number[]) => {
     const normalized = normalizeWeekendDays(days);
+    const nowIso = getClockAdjustedNow().toISOString();
+    weekendDaysRef.current = normalized;
+    weekendDaysUpdatedAtRef.current = nowIso;
     setWeekendDaysState(normalized);
-    await AsyncStorage.setItem(WEEKEND_DAYS_STORAGE_KEY, JSON.stringify(normalized));
+    await AsyncStorage.multiSet([
+      [WEEKEND_DAYS_STORAGE_KEY, JSON.stringify(normalized)],
+      [WEEKEND_UPDATED_AT_KEY, nowIso],
+    ]);
+    await markUserMutation();
   };
+
+  const getSyncDataPayload = useCallback((): SyncDataPayload => {
+    const fallbackIso = getClockAdjustedNow().toISOString();
+    const syncGoals: SyncGoalRecord[] = goalsRef.current.map((g) => ({
+      ...g,
+      updatedAt: g.updatedAt || g.createdAt || fallbackIso,
+    }));
+    const syncCategories: SyncCategoryRecord[] = categoriesRef.current.map((c) => ({
+      ...c,
+      updatedAt: c.updatedAt || fallbackIso,
+    }));
+    return {
+      goals: syncGoals,
+      categories: syncCategories,
+      tombstones: {
+        goals: { ...(tombstonesRef.current.goals ?? {}) },
+        categories: { ...(tombstonesRef.current.categories ?? {}) },
+      },
+      longestStreak: longestStreakRef.current,
+      weekendDays: [...weekendDaysRef.current],
+      weekendDaysUpdatedAt: weekendDaysUpdatedAtRef.current,
+    };
+  }, []);
+
+  const applySyncedPayload = useCallback(
+    async (
+      payload: SyncDataPayload,
+      options?: { markAsUserModified?: boolean },
+    ) => {
+      const todayStr = toLocalDateKey(new Date());
+      const prevGoalsById = new Map(goalsRef.current.map((g) => [g.id, g]));
+      const nextGoalIds = new Set(payload.goals.map((g) => g.id));
+
+      // Cancel notifications for goals removed by remote sync
+      await Promise.all(
+        goalsRef.current
+          .filter((oldG) => !nextGoalIds.has(oldG.id))
+          .map((oldG) => cancelGoalNotificationsAsync(collectAllGoalNotificationIds(oldG))),
+      );
+
+      // Ensure built-in default categories are always present alongside synced categories
+      const syncedCustomOrDefault = payload.categories;
+      const byCatId = new Map<string, Category>();
+      for (const def of DEFAULT_CATEGORIES) {
+        byCatId.set(def.id, def);
+      }
+      for (const cat of syncedCustomOrDefault) {
+        byCatId.set(cat.id, cat);
+      }
+      const nextCategories = Array.from(byCatId.values());
+
+      // Preserve existing local notificationIds when a goal's reminders & schedule did not change
+      const stripReminderIdsForCompare = (rems?: GoalReminder[]) =>
+        JSON.stringify(
+          (rems ?? []).map(({ notificationIds: _ids, ...rest }) => rest),
+        );
+
+      const preparedGoals: Goal[] = refreshRecurringGoalsForDate(
+        payload.goals.map((incoming) => {
+          const prev = prevGoalsById.get(incoming.id);
+          if (
+            prev &&
+            stripReminderIdsForCompare(prev.reminders) ===
+              stripReminderIdsForCompare(incoming.reminders) &&
+            prev.isRecurring === incoming.isRecurring &&
+            (prev.isRecurring || prev.completed === incoming.completed) &&
+            JSON.stringify(prev.repeatConfig) ===
+              JSON.stringify(incoming.repeatConfig)
+          ) {
+            return {
+              ...incoming,
+              ...(prev.reminders ? { reminders: prev.reminders } : {}),
+            };
+          }
+          return incoming;
+        }),
+        todayStr,
+      );
+
+      const normalizedWeekend = normalizeWeekendDays(payload.weekendDays);
+      const safeWeekend =
+        normalizedWeekend.length > 0
+          ? normalizedWeekend
+          : [...DEFAULT_WEEKEND_DAYS];
+
+      categoriesRef.current = nextCategories;
+      goalsRef.current = preparedGoals;
+      weekendDaysRef.current = safeWeekend;
+      weekendDaysUpdatedAtRef.current = payload.weekendDaysUpdatedAt;
+      tombstonesRef.current = payload.tombstones;
+
+      setCategories(nextCategories);
+      setGoals(preparedGoals);
+      setWeekendDaysState(safeWeekend);
+
+      const nextLongest = Math.max(0, payload.longestStreak || 0);
+      longestStreakRef.current = nextLongest;
+      setLongestStreak(nextLongest);
+
+      const writes: [string, string][] = [
+        [CATEGORIES_STORAGE_KEY, JSON.stringify(nextCategories)],
+        [GOALS_STORAGE_KEY, JSON.stringify(preparedGoals)],
+        [STREAK_STORAGE_KEY, nextLongest.toString()],
+        [WEEKEND_DAYS_STORAGE_KEY, JSON.stringify(safeWeekend)],
+        [WEEKEND_UPDATED_AT_KEY, payload.weekendDaysUpdatedAt],
+        [SYNC_TOMBSTONES_KEY, JSON.stringify(payload.tombstones)],
+        [DEFAULT_GOALS_SEEDED_KEY, 'true'],
+      ];
+
+      if (options?.markAsUserModified !== undefined) {
+        hasUserModifiedRef.current = options.markAsUserModified;
+        setHasUserModifiedLocalData(options.markAsUserModified);
+        writes.push([
+          USER_MODIFIED_LOCAL_DATA_KEY,
+          options.markAsUserModified ? 'true' : 'false',
+        ]);
+      }
+
+      await AsyncStorage.multiSet(writes);
+      calculateStreak(preparedGoals, nextLongest);
+      await runReminderReconciliation(preparedGoals);
+    },
+    [],
+  );
+
+  const clearAllLocalDataForSignOut = useCallback(async () => {
+    await Promise.all(
+      goalsRef.current.map((g) =>
+        cancelGoalNotificationsAsync(collectAllGoalNotificationIds(g)),
+      ),
+    );
+    const freshGoals: Goal[] = [];
+    const freshCategories = [...DEFAULT_CATEGORIES];
+    const freshTombstones: SyncTombstones = { goals: {}, categories: {} };
+    const resetIso = new Date(0).toISOString();
+
+    goalsRef.current = freshGoals;
+    categoriesRef.current = freshCategories;
+    longestStreakRef.current = 0;
+    weekendDaysRef.current = [...DEFAULT_WEEKEND_DAYS];
+    weekendDaysUpdatedAtRef.current = resetIso;
+    tombstonesRef.current = freshTombstones;
+    hasUserModifiedRef.current = false;
+
+    setGoals(freshGoals);
+    setCategories(freshCategories);
+    setCurrentStreak(0);
+    setLongestStreak(0);
+    setWeekendDaysState([...DEFAULT_WEEKEND_DAYS]);
+    setHasUserModifiedLocalData(false);
+
+    await AsyncStorage.multiSet([
+      [GOALS_STORAGE_KEY, JSON.stringify(freshGoals)],
+      [CATEGORIES_STORAGE_KEY, JSON.stringify(freshCategories)],
+      [STREAK_STORAGE_KEY, '0'],
+      [WEEKEND_DAYS_STORAGE_KEY, JSON.stringify(DEFAULT_WEEKEND_DAYS)],
+      [WEEKEND_UPDATED_AT_KEY, resetIso],
+      [SYNC_TOMBSTONES_KEY, JSON.stringify(freshTombstones)],
+      [USER_MODIFIED_LOCAL_DATA_KEY, 'false'],
+      [DEFAULT_GOALS_SEEDED_KEY, 'true'],
+    ]);
+  }, []);
 
   return (
     <GoalContext.Provider value={{
@@ -1255,6 +1685,11 @@ export const GoalProvider: React.FC<{ children: React.ReactNode }> = ({ children
       deleteCategory,
       importBackupData,
       syncGoalReminders,
+      localMutationVersion,
+      hasUserModifiedLocalData,
+      getSyncDataPayload,
+      applySyncedPayload,
+      clearAllLocalDataForSignOut,
     }}>
       {children}
     </GoalContext.Provider>

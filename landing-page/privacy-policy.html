@@ -53,24 +53,24 @@
     <section class="doc-section">
       <div class="wrap">
         <article class="doc-card">
-          <span class="pill-badge">100% Local-First Privacy</span>
+          <span class="pill-badge">Local-First Privacy</span>
           <h1 id="main-heading" tabindex="-1">Privacy Policy for Goal Management</h1>
 
           <div class="doc-meta">
-            <span><strong>Effective Date:</strong> December 6, 2026</span>
+            <span><strong>Effective Date:</strong> December 7, 2026</span>
             <span><strong>Version:</strong> 2.1.1</span>
             <span><strong>Package:</strong> <code>com.sagormajomder.goalmanagement</code></span>
             <span><strong>Developer:</strong> Sagor Majomder</span>
           </div>
 
           <p>
-            Goal Management is built with a <strong>100% local-first, privacy-first</strong> architecture.
+            Goal Management is built with a <strong>local-first, privacy-first</strong> architecture.
             You can track your goals, flexible repeat habits, completion calendars, custom categories, and local reminders
-            without creating an account or sharing personal information.
+            completely offline without creating an account—or optionally sign in with Google to auto-sync a private backup inside your own Google Drive App Data folder.
           </p>
 
           <div class="doc-callout">
-            <strong>Summary:</strong> Goal Management does not collect, transmit, sell, or share any personal data with the developer or third parties.
+            <strong>Summary:</strong> Goal Management does not collect, transmit, sell, or share any personal data with the developer or third-party advertisers. Optional Google Drive sync communicates directly between your device and your own Google Drive.
           </div>
 
           <h2>1. Information Storage &amp; Collection</h2>
@@ -83,7 +83,7 @@
             <li>Local reminder schedules (up to 10 per goal: Once, Daily, Weekly, Monthly 1st–31st, or Repeat-synced lead-time offsets) and optional reminder notes</li>
             <li>App preferences and local setup state, including theme mode (System, Light, or Dark), Weekends &amp; Weekdays preference, welcome guide completion status, and first-install date (used only to date starter sample goals)</li>
           </ul>
-          <p>Goal Management does <strong>not</strong> require sign-up or login, contains <strong>no</strong> ads, includes <strong>no</strong> analytics or crash-tracking SDKs, and does <strong>not</strong> upload your data to external servers.</p>
+          <p>Google Sign-In is <strong>strictly optional</strong>. Goal Management contains <strong>no</strong> ads, includes <strong>no</strong> analytics or crash-tracking SDKs, and does <strong>not</strong> upload your data to developer servers. If you enable optional Google Drive Auto-Sync, backups are saved directly to your own private Google Drive App Data folder.</p>
 
           <div class="table-wrap">
             <table class="data-table">
@@ -99,17 +99,17 @@
                 <tr>
                   <td>Data collected by developer</td>
                   <td><strong>None</strong></td>
-                  <td>All goals, logs, categories, and preferences stay solely on your device.</td>
+                  <td>The developer operates no servers. All goals, logs, categories, and preferences stay on your device (and optionally your own private Google Drive App Data folder).</td>
                 </tr>
                 <tr>
                   <td>Data shared with third parties</td>
                   <td><strong>None</strong></td>
-                  <td>No advertising, analytics, or third-party cloud storage SDKs are integrated.</td>
+                  <td>No advertising, analytics, or tracking SDKs. Optional Google Sign-In uses only the <code>drive.appdata</code> scope for your own Drive.</td>
                 </tr>
                 <tr>
                   <td>Offline functionality</td>
                   <td><strong>100% Offline</strong></td>
-                  <td>Tracking, analytics, reminders, and JSON backups work without internet access.</td>
+                  <td>Tracking, analytics, reminders, and JSON backups work without internet access or sign-in.</td>
                 </tr>
               </tbody>
             </table>
@@ -129,11 +129,12 @@
           <ul>
             <li><strong>In-app deletion:</strong> Delete individual goals, completion timestamps, skipped dates, reminders, or custom categories directly inside the app.</li>
             <li><strong>Full device erase:</strong> Clear app storage in device settings or uninstall Goal Management to permanently erase all local data and cancel scheduled reminders.</li>
+            <li><strong>Google Drive App Data deletion:</strong> If you enabled optional Google Drive Auto-Sync, tap <em>Delete Backup</em> in Settings (or disconnect via Google Drive's <em>Manage Apps</em>) anytime to permanently erase your cloud backup and disconnect your Google login while keeping local goals intact.</li>
             <li><strong>User-initiated JSON backup &amp; restore:</strong> You can export a local <code>.json</code> backup to a device folder you select, share it via your device's system share sheet, or restore from a <code>.json</code> file or pasted JSON text using <em>Merge with Existing Data</em> or <em>Replace All Data</em>. Backups never touch developer servers; if you choose to share a backup with another app (such as Gmail, Google Drive, WhatsApp, or Telegram), that destination app's privacy policy governs the shared file.</li>
           </ul>
 
-          <h2>4. Third-Party Services &amp; Children's Privacy</h2>
-          <p>Goal Management does not integrate third-party advertising networks, social sign-in providers, or analytics trackers, and does not knowingly or unknowingly collect personal information from anyone, including children under 13 (or the applicable age of digital consent in your jurisdiction).</p>
+          <h2>4. Optional Google Drive Sync &amp; Children's Privacy</h2>
+          <p>Goal Management does not integrate third-party advertising networks or analytics trackers. If you choose optional Google Sign-In, the app requests only basic display info and the restricted <code>drive.appdata</code> scope, granting access exclusively to this app's private hidden folder in your own Google Drive—never your personal Drive files. Goal Management does not knowingly collect personal information from children under 13 (or the applicable age of digital consent in your jurisdiction).</p>
 
           <h2>5. Changes to This Policy</h2>
           <p>If future versions introduce optional cloud features or changes to data handling, this Privacy Policy will be updated before release with a revised effective date.</p>

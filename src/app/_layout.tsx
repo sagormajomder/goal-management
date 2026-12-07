@@ -3,12 +3,18 @@ import { Platform, StatusBar } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Notifications from 'expo-notifications';
+import { CloudSyncConflictModal } from '../components/CloudSyncConflictModal';
 import { WelcomeOnboarding } from '../components/WelcomeOnboarding';
+import { CloudSyncProvider, useCloudSync } from '../context/CloudSyncContext';
 import { GoalProvider, useGoals } from '../context/GoalContext';
 import { NotificationProvider } from '../context/NotificationContext';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
+import { WELCOME_SLIDES } from '../data/welcomeSlides';
 import {
+  AppAccessMode,
+  getAppAccessModeAsync,
   getWelcomeCompletedAsync,
+  setAppAccessModeAsync,
   setWelcomeCompletedAsync,
 } from '../utils/onboardingStorage';
 import { configureNotificationHandler } from '../utils/reminderNotifications';
@@ -23,26 +29,56 @@ SplashScreen.preventAutoHideAsync().catch(() => {
 function RootLayoutContent() {
   const { loading } = useGoals();
   const { isDark, theme } = useTheme();
+  const {
+    user: cloudUser,
+    sessionChecked,
+    pendingConflict,
+    busy: cloudSyncBusy,
+    resolvePendingConflict,
+    dismissPendingConflict,
+  } = useCloudSync();
   const router = useRouter();
   const lastHandledIdRef = useRef<string | null>(null);
   const lastResponse = Notifications.useLastNotificationResponse();
-  const [welcomeState, setWelcomeState] = useState<
-    'loading' | 'pending' | 'completed'
-  >('loading');
+  const [storedOnboarding, setStoredOnboarding] = useState<{
+    loaded: boolean;
+    welcomeDone: boolean;
+    accessMode: AppAccessMode | null;
+  }>({
+    loaded: false,
+    welcomeDone: false,
+    accessMode: null,
+  });
+  const [completedInSession, setCompletedInSession] = useState(false);
 
   useEffect(() => {
     let mounted = true;
-    getWelcomeCompletedAsync().then((done) => {
-      if (mounted) {
-        setWelcomeState(done ? 'completed' : 'pending');
-      }
-    });
+    Promise.all([getWelcomeCompletedAsync(), getAppAccessModeAsync()]).then(
+      ([welcomeDone, accessMode]) => {
+        if (mounted) {
+          setStoredOnboarding({ loaded: true, welcomeDone, accessMode });
+        }
+      },
+    );
     return () => {
       mounted = false;
     };
   }, []);
 
-  const isAppReady = !loading && welcomeState !== 'loading';
+  const isAppReady = !loading && storedOnboarding.loaded && sessionChecked;
+
+  const needsAccessChoiceOnly =
+    storedOnboarding.welcomeDone &&
+    storedOnboarding.accessMode === null &&
+    !cloudUser;
+
+  const welcomeState: 'loading' | 'pending' | 'completed' = !isAppReady
+    ? 'loading'
+    : completedInSession ||
+        (storedOnboarding.welcomeDone &&
+          (storedOnboarding.accessMode !== null || Boolean(cloudUser)))
+      ? 'completed'
+      : 'pending';
 
   useEffect(() => {
     if (isAppReady) {
@@ -107,10 +143,29 @@ function RootLayoutContent() {
         <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
         <WelcomeOnboarding
           mode="onboarding"
-          onFinish={async () => {
-            await setWelcomeCompletedAsync(true);
-            setWelcomeState('completed');
+          initialSlideIndex={
+            needsAccessChoiceOnly ? WELCOME_SLIDES.length - 1 : 0
+          }
+          onFinish={async (chosenMode) => {
+            const resolvedMode: AppAccessMode =
+              chosenMode ?? (cloudUser ? 'google' : 'guest');
+            await Promise.all([
+              setAppAccessModeAsync(resolvedMode),
+              setWelcomeCompletedAsync(true),
+            ]);
+            setStoredOnboarding({
+              loaded: true,
+              welcomeDone: true,
+              accessMode: resolvedMode,
+            });
+            setCompletedInSession(true);
           }}
+        />
+        <CloudSyncConflictModal
+          conflict={pendingConflict}
+          busy={cloudSyncBusy}
+          onResolve={resolvePendingConflict}
+          onCancel={dismissPendingConflict}
         />
       </>
     );
@@ -127,6 +182,12 @@ function RootLayoutContent() {
           contentStyle: { backgroundColor: theme.colors.background },
         }}
       />
+      <CloudSyncConflictModal
+        conflict={pendingConflict}
+        busy={cloudSyncBusy}
+        onResolve={resolvePendingConflict}
+        onCancel={dismissPendingConflict}
+      />
     </>
   );
 }
@@ -136,7 +197,9 @@ export default function RootLayout() {
     <ThemeProvider>
       <GoalProvider>
         <NotificationProvider>
-          <RootLayoutContent />
+          <CloudSyncProvider>
+            <RootLayoutContent />
+          </CloudSyncProvider>
         </NotificationProvider>
       </GoalProvider>
     </ThemeProvider>

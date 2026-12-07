@@ -9,8 +9,10 @@ import {
   Text,
   View,
 } from 'react-native';
+import { BatteryOptimizationTipCard } from '../../components/BatteryOptimizationTipCard';
 import { CategoryBuilderModal } from '../../components/CategoryBuilderModal';
 import { CategoryIcon } from '../../components/CategoryIcon';
+import { GoogleSyncCard } from '../../components/GoogleSyncCard';
 import {
   ImportBackupModal,
   PendingBackupPreview,
@@ -73,6 +75,7 @@ export default function SettingsScreen() {
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const {
     notificationPermission,
+    batteryStatus,
     missingNotification: showMissingNotificationPermission,
     missingExactAlarm: showMissingExactAlarmPermission,
     hasAnyMissingPermission: showPermissionsSection,
@@ -80,6 +83,7 @@ export default function SettingsScreen() {
     refreshPermissions,
     requestNotificationPermission,
     requestExactAlarmPermission,
+    openBatterySettings,
   } = useReminderPermissions();
   const [backupBusy, setBackupBusy] = useState(false);
   const [importModalVisible, setImportModalVisible] = useState(false);
@@ -495,7 +499,7 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        {/* Unapproved Permissions Section (placed below Appearance for calm top UX while staying above the fold) */}
+        {/* Conditional Permissions Needed (below Account & Appearance for calm top UX, grouped above Schedule/Weekends) */}
         {showPermissionsSection && (
           <View style={styles.permissionsSection}>
             <View style={[styles.sectionHeader, styles.categoriesSectionHeader]}>
@@ -760,10 +764,13 @@ export default function SettingsScreen() {
           <View style={styles.sectionTitleWrap}>
             <Text style={styles.sectionTitle}>Data Backup & Restore</Text>
             <Text style={styles.sectionSubtitle}>
-              Export a JSON backup to your device or share it, and import
-              anytime
+              Sync via Google Drive or export and import JSON backups anytime
             </Text>
           </View>
+        </View>
+
+        <View style={styles.cloudSyncWrap}>
+          <GoogleSyncCard />
         </View>
 
         <View style={styles.card}>
@@ -853,7 +860,7 @@ export default function SettingsScreen() {
             <View style={styles.categoryMeta}>
               <Text style={styles.categoryLabel}>Welcome & Feature Guide</Text>
               <Text style={styles.categoryCount}>
-                Explore streaks, calendars, reminders & custom categories
+                Explore streaks, calendars, reminders, cloud sync & guest mode
               </Text>
             </View>
           </View>
@@ -863,6 +870,12 @@ export default function SettingsScreen() {
             color={theme.colors.textMuted}
           />
         </Pressable>
+
+        {/* Background Battery Optimization Tips Card (Android only, below Guide & Overview) */}
+        <BatteryOptimizationTipCard
+          batteryStatus={batteryStatus}
+          onOpenBatterySettings={openBatterySettings}
+        />
 
         {/* About & Local-First Privacy Section */}
         <Text style={styles.groupLabel}>About & Privacy</Text>
@@ -884,10 +897,9 @@ export default function SettingsScreen() {
               />
             </View>
             <View style={styles.categoryMeta}>
-              <Text style={styles.categoryLabel}>100% Local-First Privacy</Text>
+              <Text style={styles.categoryLabel}>Local-First Privacy</Text>
               <Text style={styles.categoryCount}>
-                No accounts, ads, or cloud tracking. Your goals, logs, and
-                reminders stay privately on your device.
+                No ads or tracking. Data stays on your device, with optional private Google Drive App Data backup.
               </Text>
             </View>
             <Ionicons
@@ -938,6 +950,9 @@ const createStyles = (theme: AppTheme, isDark: boolean) =>
     scrollContent: {
       padding: 16,
       paddingBottom: 40,
+    },
+    cloudSyncWrap: {
+      marginBottom: 12,
     },
     sectionHeader: {
       flexDirection: 'row',

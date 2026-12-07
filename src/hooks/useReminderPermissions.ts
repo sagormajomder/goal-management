@@ -3,10 +3,13 @@ import { AppState, Linking, Platform } from 'react-native';
 import { useGoals } from '../context/GoalContext';
 import { useNotification } from '../context/NotificationContext';
 import {
+  BatteryOptimizationStatus,
   ensureNotificationPermissionsAsync,
   ExactAlarmStatus,
+  getBatteryOptimizationStatusAsync,
   getExactAlarmPermissionStatusAsync,
   getNotificationPermissionStatusAsync,
+  openBatteryOptimizationSettingsAsync,
   openExactAlarmSettingsAsync,
   PermissionCheckResult,
 } from '../utils/reminderNotifications';
@@ -23,6 +26,8 @@ export function useReminderPermissions() {
     useState<PermissionCheckResult | null>(null);
   const [exactAlarmStatus, setExactAlarmStatus] =
     useState<ExactAlarmStatus | null>(null);
+  const [batteryStatus, setBatteryStatus] =
+    useState<BatteryOptimizationStatus | null>(null);
   const [requestingNotification, setRequestingNotification] = useState(false);
 
   const mountedRef = useRef(true);
@@ -40,18 +45,25 @@ export function useReminderPermissions() {
           supported: false,
           nativeModuleAvailable: false,
         });
+        setBatteryStatus({
+          unrestricted: true,
+          supported: false,
+          nativeModuleAvailable: false,
+        });
       }
       return;
     }
 
-    const [notif, exact] = await Promise.all([
+    const [notif, exact, battery] = await Promise.all([
       getNotificationPermissionStatusAsync(),
       getExactAlarmPermissionStatusAsync(),
+      getBatteryOptimizationStatusAsync(),
     ]);
 
     if (!mountedRef.current) return;
     setNotificationPermission(notif);
     setExactAlarmStatus(exact);
+    setBatteryStatus(battery);
   }, []);
 
   useEffect(() => {
@@ -142,6 +154,21 @@ export function useReminderPermissions() {
     return opened;
   }, [showNotification]);
 
+  const openBatterySettings = useCallback(async (): Promise<boolean> => {
+    if (Platform.OS !== 'android') return false;
+    const opened = await openBatteryOptimizationSettingsAsync();
+    if (!opened) {
+      showNotification({
+        title: 'Cannot Open Battery Settings',
+        message:
+          'Open Android Settings → Apps → Goal Management → Battery and select Unrestricted.',
+        variant: 'info',
+        icon: 'battery-charging-outline',
+      });
+    }
+    return opened;
+  }, [showNotification]);
+
   const missingNotification =
     notificationPermission !== null &&
     !notificationPermission.granted &&
@@ -156,6 +183,7 @@ export function useReminderPermissions() {
   return {
     notificationPermission,
     exactAlarmStatus,
+    batteryStatus,
     missingNotification,
     missingExactAlarm,
     hasAnyMissingPermission: missingNotification || missingExactAlarm,
@@ -163,5 +191,6 @@ export function useReminderPermissions() {
     refreshPermissions,
     requestNotificationPermission,
     requestExactAlarmPermission,
+    openBatterySettings,
   };
 }

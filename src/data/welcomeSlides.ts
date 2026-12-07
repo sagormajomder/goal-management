@@ -50,6 +50,19 @@ export interface WelcomeFeatureItem {
   accentKey: WelcomeAccentKey;
 }
 
+export interface WelcomeAccountHighlight {
+  icon: keyof typeof Ionicons.glyphMap;
+  text: string;
+}
+
+export interface WelcomeAccountOption {
+  mode: 'google' | 'guest';
+  title: string;
+  badge: string;
+  tagline: string;
+  highlights: WelcomeAccountHighlight[];
+}
+
 export interface WelcomeSlide {
   id: string;
   badge: string;
@@ -57,7 +70,9 @@ export interface WelcomeSlide {
   subtitle: string;
   accentKey: WelcomeAccentKey;
   image: ImageSourcePropType;
+  isAccountSlide?: boolean;
   features: WelcomeFeatureItem[];
+  accountOptions?: WelcomeAccountOption[];
   permissions?: WelcomePermissionSpec[];
 }
 
@@ -231,10 +246,63 @@ export const WELCOME_SLIDES: WelcomeSlide[] = [
       },
       {
         icon: 'shield-checkmark-outline',
-        title: 'JSON Backup & 100% Privacy',
+        title: 'JSON Backup & Local-First Privacy',
         description:
-          'Export, share, merge, or restore JSON backups anytime—100% offline with zero accounts, ads, or tracking.',
+          'Export, share, merge, or restore JSON backups anytime—zero ads or tracking, with your data always in your control.',
         accentKey: 'gold',
+      },
+    ],
+  },
+  {
+    id: 'account',
+    badge: 'ACCESS & SYNC',
+    title: 'Choose How You Save Goals',
+    subtitle:
+      'Pick Google Drive cloud backup across devices or stay 100% offline as a Guest—switch anytime in Settings.',
+    accentKey: 'cyan',
+    image: require('../../assets/images/brand-icon.png'),
+    isAccountSlide: true,
+    features: [],
+    accountOptions: [
+      {
+        mode: 'google',
+        title: 'Google Account',
+        badge: 'Cloud Sync',
+        tagline: 'Private Google Drive App Data backup & sync',
+        highlights: [
+          {
+            icon: 'cloud-upload-outline',
+            text: 'Auto-backs up goals, streaks & custom categories',
+          },
+          {
+            icon: 'sync-outline',
+            text: 'Syncs seamlessly across your Android & iOS devices',
+          },
+          {
+            icon: 'cloud-offline-outline',
+            text: 'Works offline and syncs automatically when reconnected',
+          },
+        ],
+      },
+      {
+        mode: 'guest',
+        title: 'Guest User',
+        badge: '100% Offline',
+        tagline: 'No sign-in needed—everything stays on device',
+        highlights: [
+          {
+            icon: 'flash-outline',
+            text: 'Start immediately with zero account setup',
+          },
+          {
+            icon: 'lock-closed-outline',
+            text: 'All goals & reminders remain privately on this device',
+          },
+          {
+            icon: 'download-outline',
+            text: 'Export, share & restore portable JSON backups anytime',
+          },
+        ],
       },
     ],
   },

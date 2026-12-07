@@ -241,6 +241,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.NativeModule
@@ -288,6 +289,45 @@ class GoalExactAlarmModule(
       promise.resolve(true)
     } catch (e: Exception) {
       promise.resolve(false)
+    }
+  }
+
+  @ReactMethod
+  fun isIgnoringBatteryOptimizations(promise: Promise) {
+    try {
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+        promise.resolve(true)
+        return
+      }
+      val powerManager =
+        reactContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
+      promise.resolve(
+        powerManager?.isIgnoringBatteryOptimizations(reactContext.packageName) ?: false
+      )
+    } catch (e: Exception) {
+      promise.resolve(false)
+    }
+  }
+
+  @ReactMethod
+  fun openBatteryOptimizationSettings(promise: Promise) {
+    try {
+      val appDetailsIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+        data = Uri.parse("package:\${reactContext.packageName}")
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      reactContext.startActivity(appDetailsIntent)
+      promise.resolve(true)
+    } catch (e: Exception) {
+      try {
+        val batteryListIntent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        reactContext.startActivity(batteryListIntent)
+        promise.resolve(true)
+      } catch (fallbackError: Exception) {
+        promise.resolve(false)
+      }
     }
   }
 }

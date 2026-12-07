@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Image,
   NativeScrollEvent,
@@ -14,7 +15,9 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GoogleLogoSvg } from './GoogleSyncCard';
 import { AppTheme } from './Theme';
+import { useCloudSync } from '../context/CloudSyncContext';
 import { useTheme } from '../context/ThemeContext';
 import {
   resolveWelcomeAccent,
@@ -24,16 +27,19 @@ import {
 } from '../data/welcomeSlides';
 import { useReminderPermissions } from '../hooks/useReminderPermissions';
 import { getContrastTextColor } from '../utils/categoryAppearance';
+import type { AppAccessMode } from '../utils/onboardingStorage';
 
 const APP_ICON = require('../../assets/images/brand-icon.png');
 
 interface WelcomeOnboardingProps {
   mode?: 'onboarding' | 'guide';
-  onFinish: () => void | Promise<void>;
+  initialSlideIndex?: number;
+  onFinish: (accessMode?: AppAccessMode) => void | Promise<void>;
 }
 
 export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
   mode = 'onboarding',
+  initialSlideIndex = 0,
   onFinish,
 }) => {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
@@ -41,10 +47,41 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
 
+  const totalSlides = WELCOME_SLIDES.length;
+  const clampedInitialIndex = Math.max(
+    0,
+    Math.min(totalSlides - 1, initialSlideIndex),
+  );
+
   const listRef = useRef<FlatList<WelcomeSlide>>(null);
   const requestedSlideIdsRef = useRef<Set<string>>(new Set());
-  const [activeIndex, setActiveIndex] = useState(0);
+  const didInitialScrollRef = useRef(false);
+  const [activeIndex, setActiveIndex] = useState(clampedInitialIndex);
   const [submitting, setSubmitting] = useState(false);
+  const [awaitingGoogleOnboarding, setAwaitingGoogleOnboarding] = useState(false);
+
+  const {
+    supported: cloudSupported,
+    user: cloudUser,
+    busy: cloudBusy,
+    pendingConflict,
+    signInWithGoogle,
+  } = useCloudSync();
+
+  const [selectedAccountMode, setSelectedAccountMode] =
+    useState<AppAccessMode>(() => {
+      if (cloudUser) return 'google';
+      if (mode === 'guide') return 'guest';
+      return cloudSupported ? 'google' : 'guest';
+    });
+
+  useEffect(() => {
+    if (cloudUser) {
+      setSelectedAccountMode('google');
+    } else if (!cloudSupported) {
+      setSelectedAccountMode('guest');
+    }
+  }, [cloudSupported, cloudUser]);
 
   const {
     notificationPermission,
@@ -54,7 +91,6 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
     requestExactAlarmPermission,
   } = useReminderPermissions();
 
-  const totalSlides = WELCOME_SLIDES.length;
   const isLastSlide = activeIndex === totalSlides - 1;
   const currentSlide = WELCOME_SLIDES[activeIndex] ?? WELCOME_SLIDES[0];
 
@@ -106,30 +142,84 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
   ]);
 
   const pageWidth = Math.max(windowWidth, 320);
+
+  useEffect(() => {
+    if (didInitialScrollRef.current || clampedInitialIndex <= 0) return;
+    didInitialScrollRef.current = true;
+    const timer = setTimeout(() => {
+      listRef.current?.scrollToOffset({
+        offset: clampedInitialIndex * pageWidth,
+        animated: false,
+      });
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [clampedInitialIndex, pageWidth]);
   const heroSize = Math.min(
     Math.max(windowWidth - 96, 156),
     Math.min(236, Math.max(156, windowHeight * 0.25)),
   );
   const isCompactHeight = windowHeight < 700;
-  const currentAccent = resolveWelcomeAccent(
-    currentSlide.accentKey,
-    theme,
-    isDark,
-  );
+  const guestAccent = resolveWelcomeAccent('emerald', theme, isDark);
+  const guestButtonTextColor = getContrastTextColor(theme.colors.success);
+  const currentAccent =
+    currentSlide.isAccountSlide && selectedAccountMode === 'guest'
+      ? guestAccent
+      : resolveWelcomeAccent(currentSlide.accentKey, theme, isDark);
   const nextButtonColor = isLastSlide
     ? theme.colors.secondaryGlow
     : theme.colors.secondary;
   const nextButtonTextColor = getContrastTextColor(nextButtonColor);
 
-  const handleFinish = useCallback(async () => {
-    if (submitting) return;
-    setSubmitting(true);
-    try {
-      await onFinish();
-    } finally {
-      setSubmitting(false);
+  const handleFinish = useCallback(
+    async (accessMode?: AppAccessMode) => {
+      if (submitting) return;
+      setSubmitting(true);
+      try {
+        await onFinish(accessMode);
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [onFinish, submitting],
+  );
+
+  useEffect(() => {
+    if (mode !== 'onboarding' || !awaitingGoogleOnboarding) return;
+    if (cloudBusy || pendingConflict) return;
+
+    if (cloudUser) {
+      setAwaitingGoogleOnboarding(false);
+      handleFinish('google');
+    } else {
+      setAwaitingGoogleOnboarding(false);
     }
-  }, [onFinish, submitting]);
+  }, [
+    awaitingGoogleOnboarding,
+    cloudBusy,
+    cloudUser,
+    handleFinish,
+    mode,
+    pendingConflict,
+  ]);
+
+  const handleContinueWithGoogle = async () => {
+    if (submitting || cloudBusy) return;
+    if (cloudUser) {
+      if (mode === 'onboarding') {
+        await handleFinish('google');
+      }
+      return;
+    }
+    setAwaitingGoogleOnboarding(true);
+    const started = await signInWithGoogle();
+    if (!started) {
+      setAwaitingGoogleOnboarding(false);
+    }
+  };
+
+  const handleContinueAsGuest = () => {
+    handleFinish('guest');
+  };
 
   const goToIndex = useCallback(
     (index: number) => {
@@ -212,7 +302,11 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
   };
 
   const renderSlide = ({ item }: { item: WelcomeSlide }) => {
-    const slideAccent = resolveWelcomeAccent(item.accentKey, theme, isDark);
+    const isGuestSelected =
+      item.isAccountSlide && selectedAccountMode === 'guest';
+    const slideAccent = isGuestSelected
+      ? guestAccent
+      : resolveWelcomeAccent(item.accentKey, theme, isDark);
     const slidePermissions = (item.permissions ?? []).filter((perm) =>
       isPermissionApplicable(perm.key),
     );
@@ -229,24 +323,111 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
           bounces={false}
         >
           {/* Visual Hero Showcase */}
-          <View style={styles.heroWrapper}>
-            <View
-              style={[
-                styles.heroCard,
-                {
-                  width: heroSize,
-                  height: heroSize,
-                  borderColor: `${slideAccent}45`,
-                  shadowColor: slideAccent,
-                },
-              ]}
-            >
-              <Image
-                source={item.image}
-                style={styles.heroImage}
-                resizeMode="cover"
-              />
-            </View>
+          <View
+            style={[
+              styles.heroWrapper,
+              item.isAccountSlide && styles.accountHeroWrapper,
+            ]}
+          >
+            {item.isAccountSlide ? (
+              <View
+                style={[
+                  styles.accountSpotlightCard,
+                  {
+                    borderColor: `${slideAccent}55`,
+                    shadowColor: slideAccent,
+                  },
+                ]}
+              >
+                <View style={styles.accountSpotlightBadgeWrap}>
+                  <View
+                    style={[
+                      styles.accountSpotlightIconBox,
+                      isGuestSelected
+                        ? {
+                            backgroundColor: `${guestAccent}18`,
+                            borderColor: `${guestAccent}50`,
+                          }
+                        : styles.accountSpotlightGoogleBox,
+                    ]}
+                  >
+                    {isGuestSelected ? (
+                      <Ionicons
+                        name="phone-portrait-outline"
+                        size={28}
+                        color={guestAccent}
+                      />
+                    ) : (
+                      <GoogleLogoSvg size={28} />
+                    )}
+                  </View>
+                  <View
+                    style={[
+                      styles.accountSpotlightMiniChip,
+                      {
+                        backgroundColor: slideAccent,
+                        borderColor: theme.colors.card,
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name={
+                        isGuestSelected
+                          ? 'shield-checkmark'
+                          : 'cloud-done'
+                      }
+                      size={11}
+                      color={getContrastTextColor(slideAccent)}
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.accountSpotlightTextCol}>
+                  <Text style={styles.accountSpotlightEyebrow}>
+                    {isGuestSelected
+                      ? 'LOCAL-FIRST MODE'
+                      : cloudUser
+                        ? 'CONNECTED ACCOUNT'
+                        : 'CLOUD BACKUP MODE'}
+                  </Text>
+                  <Text style={styles.accountSpotlightTitle} numberOfLines={1}>
+                    {isGuestSelected
+                      ? 'Offline Guest on This Device'
+                      : cloudUser
+                        ? cloudUser.name || cloudUser.email
+                        : 'Google Drive App Data Sync'}
+                  </Text>
+                  <Text
+                    style={styles.accountSpotlightSub}
+                    numberOfLines={2}
+                  >
+                    {isGuestSelected
+                      ? 'Zero sign-in required. Export JSON backups anytime.'
+                      : cloudUser
+                        ? `Syncing as ${cloudUser.email}`
+                        : 'Automatic encrypted cloud backup across devices.'}
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <View
+                style={[
+                  styles.heroCard,
+                  {
+                    width: heroSize,
+                    height: heroSize,
+                    borderColor: `${slideAccent}45`,
+                    shadowColor: slideAccent,
+                  },
+                ]}
+              >
+                <Image
+                  source={item.image}
+                  style={styles.heroImage}
+                  resizeMode="cover"
+                />
+              </View>
+            )}
           </View>
 
           {/* Badge + Headline */}
@@ -280,38 +461,268 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
           </View>
 
           {/* Feature Breakdown Cards */}
-          <View style={styles.featuresList}>
-            {item.features.map((feat) => {
-              const featAccent = resolveWelcomeAccent(
-                feat.accentKey,
-                theme,
-                isDark,
-              );
-              return (
-                <View key={feat.title} style={styles.featureCard}>
-                  <View
-                    style={[
-                      styles.featureIconBox,
-                      {
-                        backgroundColor: `${featAccent}16`,
-                        borderColor: `${featAccent}40`,
+          {item.features.length > 0 && (
+            <View style={styles.featuresList}>
+              {item.features.map((feat) => {
+                const featAccent = resolveWelcomeAccent(
+                  feat.accentKey,
+                  theme,
+                  isDark,
+                );
+                return (
+                  <View key={feat.title} style={styles.featureCard}>
+                    <View
+                      style={[
+                        styles.featureIconBox,
+                        {
+                          backgroundColor: `${featAccent}16`,
+                          borderColor: `${featAccent}40`,
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name={feat.icon}
+                        size={19}
+                        color={featAccent}
+                      />
+                    </View>
+                    <View style={styles.featureTextWrap}>
+                      <Text style={styles.featureTitle}>{feat.title}</Text>
+                      <Text style={styles.featureDesc}>
+                        {feat.description}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          )}
+
+          {/* Interactive Account vs Guest Selector */}
+          {item.isAccountSlide && item.accountOptions && (
+            <View style={styles.accountOptionsWrap}>
+              {item.accountOptions.map((option) => {
+                const isGoogle = option.mode === 'google';
+                const isSelected = selectedAccountMode === option.mode;
+                const isDisabled = isGoogle && !cloudSupported && !cloudUser;
+                const optionAccent = isGoogle
+                  ? resolveWelcomeAccent('cyan', theme, isDark)
+                  : guestAccent;
+                const selectedCardBg = isGoogle
+                  ? isDark
+                    ? '#14263d'
+                    : '#f0f9ff'
+                  : isDark
+                    ? '#122a2a'
+                    : '#ecfdf5';
+
+                const statusPillText = isGoogle
+                  ? cloudUser
+                    ? 'Connected'
+                    : !cloudSupported
+                      ? 'Mobile Only'
+                      : option.badge
+                  : !cloudUser && mode === 'guide'
+                    ? 'Active'
+                    : option.badge;
+
+                const isStatusActive =
+                  (isGoogle && Boolean(cloudUser)) ||
+                  (!isGoogle && !cloudUser && mode === 'guide');
+
+                const optionTagline =
+                  isGoogle && cloudUser
+                    ? `Signed in as ${cloudUser.email}`
+                    : isDisabled
+                      ? 'Available on Android & iOS mobile apps'
+                      : option.tagline;
+
+                return (
+                  <Pressable
+                    key={option.mode}
+                    onPress={() => {
+                      if (!isDisabled) {
+                        setSelectedAccountMode(option.mode);
+                      }
+                    }}
+                    disabled={isDisabled}
+                    accessibilityRole="radio"
+                    accessibilityState={{
+                      selected: isSelected,
+                      disabled: isDisabled,
+                    }}
+                    accessibilityLabel={`${option.title}, ${optionTagline}`}
+                    style={({ pressed }) => [
+                      styles.accountOptionCard,
+                      isSelected && {
+                        borderColor: optionAccent,
+                        backgroundColor: selectedCardBg,
+                        shadowColor: optionAccent,
                       },
+                      isDisabled && styles.accountOptionCardDisabled,
+                      pressed && !isDisabled && { opacity: 0.92 },
                     ]}
                   >
-                    <Ionicons
-                      name={feat.icon}
-                      size={19}
-                      color={featAccent}
-                    />
-                  </View>
-                  <View style={styles.featureTextWrap}>
-                    <Text style={styles.featureTitle}>{feat.title}</Text>
-                    <Text style={styles.featureDesc}>{feat.description}</Text>
-                  </View>
-                </View>
-              );
-            })}
-          </View>
+                    <View style={styles.accountOptionHeader}>
+                      <View
+                        style={[
+                          styles.accountOptionIconWrap,
+                          isGoogle
+                            ? styles.accountOptionGoogleIcon
+                            : {
+                                backgroundColor: `${guestAccent}18`,
+                                borderColor: `${guestAccent}45`,
+                              },
+                        ]}
+                      >
+                        {isGoogle ? (
+                          <GoogleLogoSvg size={20} />
+                        ) : (
+                          <Ionicons
+                            name="person-outline"
+                            size={19}
+                            color={guestAccent}
+                          />
+                        )}
+                      </View>
+
+                      <View style={styles.accountOptionTitleCol}>
+                        <View style={styles.accountOptionTitleRow}>
+                          <Text
+                            style={styles.accountOptionTitle}
+                            numberOfLines={1}
+                          >
+                            {option.title}
+                          </Text>
+                          <View
+                            style={[
+                              styles.accountOptionPill,
+                              isStatusActive
+                                ? styles.accountOptionPillActive
+                                : isSelected
+                                  ? {
+                                      backgroundColor: `${optionAccent}1a`,
+                                      borderColor: `${optionAccent}45`,
+                                    }
+                                  : undefined,
+                            ]}
+                          >
+                            {isStatusActive && (
+                              <Ionicons
+                                name="checkmark"
+                                size={10}
+                                color={theme.colors.successGlow}
+                              />
+                            )}
+                            <Text
+                              style={[
+                                styles.accountOptionPillText,
+                                isStatusActive
+                                  ? { color: theme.colors.successGlow }
+                                  : isSelected
+                                    ? { color: optionAccent }
+                                    : undefined,
+                              ]}
+                            >
+                              {statusPillText}
+                            </Text>
+                          </View>
+                        </View>
+                        <Text
+                          style={styles.accountOptionTagline}
+                          numberOfLines={2}
+                        >
+                          {optionTagline}
+                        </Text>
+                      </View>
+
+                      <View
+                        style={[
+                          styles.accountRadioOuter,
+                          isSelected && {
+                            borderColor: optionAccent,
+                            backgroundColor: optionAccent,
+                          },
+                        ]}
+                      >
+                        {isSelected && (
+                          <Ionicons
+                            name="checkmark"
+                            size={13}
+                            color={getContrastTextColor(optionAccent)}
+                          />
+                        )}
+                      </View>
+                    </View>
+
+                    {isSelected && (
+                      <View style={styles.accountOptionExpanded}>
+                        <View style={styles.accountOptionDivider} />
+                        <View style={styles.accountHighlightsList}>
+                          {option.highlights.map((hl) => (
+                            <View
+                              key={hl.text}
+                              style={styles.accountHighlightRow}
+                            >
+                              <Ionicons
+                                name={hl.icon}
+                                size={15}
+                                color={optionAccent}
+                                style={styles.accountHighlightIcon}
+                              />
+                              <Text style={styles.accountHighlightText}>
+                                {hl.text}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+
+                        {mode === 'guide' &&
+                          isGoogle &&
+                          cloudSupported &&
+                          !cloudUser && (
+                            <Pressable
+                              onPress={handleContinueWithGoogle}
+                              disabled={cloudBusy}
+                              style={({ pressed }) => [
+                                styles.guideGoogleSignInBtn,
+                                cloudBusy && { opacity: 0.7 },
+                                pressed && { opacity: 0.9 },
+                              ]}
+                            >
+                              {cloudBusy ? (
+                                <ActivityIndicator
+                                  size="small"
+                                  color="#0f172a"
+                                />
+                              ) : (
+                                <GoogleLogoSvg size={16} />
+                              )}
+                              <Text style={styles.guideGoogleSignInText}>
+                                {cloudBusy
+                                  ? 'Connecting Google...'
+                                  : 'Sign In with Google'}
+                              </Text>
+                            </Pressable>
+                          )}
+                      </View>
+                    )}
+                  </Pressable>
+                );
+              })}
+
+              <View style={styles.accountSwitchHint}>
+                <Ionicons
+                  name="swap-horizontal-outline"
+                  size={14}
+                  color={theme.colors.textMuted}
+                />
+                <Text style={styles.accountSwitchHintText}>
+                  Switch anytime in Settings → Data Backup & Restore
+                </Text>
+              </View>
+            </View>
+          )}
 
           {/* Slide-Driven Permissions Card */}
           {slidePermissions.length > 0 && (
@@ -434,7 +845,11 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
 
         {(!isLastSlide || mode === 'guide') && (
           <Pressable
-            onPress={handleFinish}
+            onPress={
+              mode === 'guide'
+                ? () => handleFinish()
+                : () => goToIndex(totalSlides - 1)
+            }
             disabled={submitting}
             hitSlop={8}
             style={({ pressed }) => [
@@ -453,10 +868,15 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
       <FlatList
         ref={listRef}
         data={WELCOME_SLIDES}
+        initialScrollIndex={clampedInitialIndex > 0 ? clampedInitialIndex : undefined}
         extraData={{
           notificationPermission,
           exactAlarmStatus,
           requestingNotification,
+          cloudUser,
+          cloudBusy,
+          cloudSupported,
+          selectedAccountMode,
         }}
         keyExtractor={(item) => item.id}
         renderItem={renderSlide}
@@ -510,10 +930,11 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
         </View>
 
         {/* Action Buttons */}
-        <View style={styles.actionsRow}>
-          {activeIndex > 0 ? (
+        {mode === 'onboarding' && isLastSlide ? (
+          <View style={styles.actionsRow}>
             <Pressable
               onPress={handlePrev}
+              disabled={submitting || cloudBusy}
               style={({ pressed }) => [
                 styles.backButton,
                 pressed && { opacity: 0.8 },
@@ -526,38 +947,111 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
               />
               <Text style={styles.backButtonText}>Back</Text>
             </Pressable>
-          ) : null}
 
-          <Pressable
-            onPress={handleNext}
-            disabled={submitting}
-            style={({ pressed }) => [
-              styles.nextButton,
-              activeIndex === 0 && styles.nextButtonFull,
-              isLastSlide && styles.nextButtonFinish,
-              pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] },
-            ]}
-          >
-            <Text style={[styles.nextButtonText, { color: nextButtonTextColor }]}>
-              {isLastSlide
-                ? mode === 'guide'
-                  ? 'Done Exploring'
-                  : 'Get Started'
-                : 'Continue'}
-            </Text>
-            <Ionicons
-              name={
-                isLastSlide
+            {selectedAccountMode === 'google' && cloudSupported ? (
+              <Pressable
+                onPress={handleContinueWithGoogle}
+                disabled={submitting || cloudBusy}
+                accessibilityRole="button"
+                accessibilityLabel="Continue with Google to sign in and sync"
+                style={({ pressed }) => [
+                  styles.googleChoiceBtn,
+                  (submitting || cloudBusy) && { opacity: 0.7 },
+                  pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] },
+                ]}
+              >
+                {cloudBusy ? (
+                  <ActivityIndicator size="small" color="#0f172a" />
+                ) : (
+                  <GoogleLogoSvg size={18} />
+                )}
+                <Text style={styles.googleChoiceBtnText} numberOfLines={1}>
+                  {cloudBusy
+                    ? 'Connecting...'
+                    : cloudUser
+                      ? `Continue as ${cloudUser.name || cloudUser.email}`
+                      : 'Continue with Google'}
+                </Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={handleContinueAsGuest}
+                disabled={submitting || cloudBusy}
+                accessibilityRole="button"
+                accessibilityLabel="Continue offline as a Guest user"
+                style={({ pressed }) => [
+                  styles.guestChoiceBtn,
+                  (submitting || cloudBusy) && { opacity: 0.7 },
+                  pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] },
+                ]}
+              >
+                <Ionicons
+                  name="phone-portrait-outline"
+                  size={17}
+                  color={guestButtonTextColor}
+                />
+                <Text
+                  style={[
+                    styles.guestChoiceBtnText,
+                    { color: guestButtonTextColor },
+                  ]}
+                  numberOfLines={1}
+                >
+                  Continue as Guest
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        ) : (
+          <View style={styles.actionsRow}>
+            {activeIndex > 0 ? (
+              <Pressable
+                onPress={handlePrev}
+                style={({ pressed }) => [
+                  styles.backButton,
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                <Ionicons
+                  name="chevron-back"
+                  size={18}
+                  color={theme.colors.textSecondary}
+                />
+                <Text style={styles.backButtonText}>Back</Text>
+              </Pressable>
+            ) : null}
+
+            <Pressable
+              onPress={handleNext}
+              disabled={submitting}
+              style={({ pressed }) => [
+                styles.nextButton,
+                activeIndex === 0 && styles.nextButtonFull,
+                isLastSlide && styles.nextButtonFinish,
+                pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] },
+              ]}
+            >
+              <Text style={[styles.nextButtonText, { color: nextButtonTextColor }]}>
+                {isLastSlide
                   ? mode === 'guide'
-                    ? 'checkmark-circle-outline'
-                    : 'rocket-outline'
-                  : 'arrow-forward'
-              }
-              size={18}
-              color={nextButtonTextColor}
-            />
-          </Pressable>
-        </View>
+                    ? 'Done Exploring'
+                    : 'Get Started'
+                  : 'Continue'}
+              </Text>
+              <Ionicons
+                name={
+                  isLastSlide
+                    ? mode === 'guide'
+                      ? 'checkmark-circle-outline'
+                      : 'rocket-outline'
+                    : 'arrow-forward'
+                }
+                size={18}
+                color={nextButtonTextColor}
+              />
+            </Pressable>
+          </View>
+        )}
       </View>
     </View>
   );
@@ -894,5 +1388,268 @@ const createStyles = (theme: AppTheme, isDark: boolean) =>
       fontSize: theme.fonts.size.md,
       fontWeight: theme.fonts.weight.bold,
       color: isDark ? '#000' : '#fff',
+    },
+    accountHeroWrapper: {
+      width: '100%',
+      maxWidth: 520,
+      marginBottom: 14,
+    },
+    accountSpotlightCard: {
+      width: '100%',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 14,
+      backgroundColor: theme.colors.card,
+      borderRadius: 22,
+      borderWidth: 1.5,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: isDark ? 0.28 : 0.14,
+      shadowRadius: 14,
+      elevation: 6,
+    },
+    accountSpotlightBadgeWrap: {
+      position: 'relative',
+      flexShrink: 0,
+    },
+    accountSpotlightIconBox: {
+      width: 54,
+      height: 54,
+      borderRadius: 18,
+      borderWidth: 1.5,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    accountSpotlightGoogleBox: {
+      backgroundColor: '#ffffff',
+      borderColor: '#e2e8f0',
+    },
+    accountSpotlightMiniChip: {
+      position: 'absolute',
+      right: -4,
+      bottom: -4,
+      width: 22,
+      height: 22,
+      borderRadius: theme.radius.round,
+      borderWidth: 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    accountSpotlightTextCol: {
+      flex: 1,
+      minWidth: 0,
+    },
+    accountSpotlightEyebrow: {
+      fontSize: 10,
+      fontWeight: theme.fonts.weight.bold,
+      color: theme.colors.textMuted,
+      letterSpacing: 0.9,
+      marginBottom: 2,
+    },
+    accountSpotlightTitle: {
+      fontSize: theme.fonts.size.md,
+      fontWeight: theme.fonts.weight.bold,
+      color: theme.colors.text,
+      marginBottom: 2,
+    },
+    accountSpotlightSub: {
+      fontSize: theme.fonts.size.xs,
+      color: theme.colors.textSecondary,
+      lineHeight: 16,
+    },
+    accountOptionsWrap: {
+      width: '100%',
+      maxWidth: 520,
+      gap: 10,
+    },
+    accountOptionCard: {
+      width: '100%',
+      backgroundColor: theme.colors.card,
+      borderRadius: theme.radius.lg,
+      borderWidth: 1.5,
+      borderColor: theme.colors.border,
+      padding: 14,
+      ...theme.shadows.subtle,
+    },
+    accountOptionCardDisabled: {
+      opacity: 0.62,
+    },
+    accountOptionHeader: {
+      width: '100%',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    accountOptionIconWrap: {
+      width: 40,
+      height: 40,
+      borderRadius: theme.radius.md,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
+    accountOptionGoogleIcon: {
+      backgroundColor: '#ffffff',
+      borderColor: '#e2e8f0',
+    },
+    accountOptionTitleCol: {
+      flex: 1,
+      minWidth: 0,
+    },
+    accountOptionTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginBottom: 2,
+    },
+    accountOptionTitle: {
+      fontSize: theme.fonts.size.md,
+      fontWeight: theme.fonts.weight.bold,
+      color: theme.colors.text,
+      flexShrink: 1,
+    },
+    accountOptionPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+      borderRadius: theme.radius.round,
+      backgroundColor: theme.colors.surfaceSubtle,
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      flexShrink: 0,
+    },
+    accountOptionPillActive: {
+      backgroundColor: `${theme.colors.successGlow}18`,
+      borderColor: `${theme.colors.successGlow}45`,
+    },
+    accountOptionPillText: {
+      fontSize: 10,
+      fontWeight: theme.fonts.weight.bold,
+      color: theme.colors.textMuted,
+    },
+    accountOptionTagline: {
+      fontSize: theme.fonts.size.xs,
+      color: theme.colors.textSecondary,
+      lineHeight: 17,
+    },
+    accountRadioOuter: {
+      width: 22,
+      height: 22,
+      borderRadius: theme.radius.round,
+      borderWidth: 1.5,
+      borderColor: theme.colors.borderGlow,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
+    accountOptionExpanded: {
+      width: '100%',
+      marginTop: 12,
+    },
+    accountOptionDivider: {
+      height: 1,
+      backgroundColor: theme.colors.border,
+      marginBottom: 10,
+    },
+    accountHighlightsList: {
+      width: '100%',
+      gap: 7,
+    },
+    accountHighlightRow: {
+      width: '100%',
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 8,
+    },
+    accountHighlightIcon: {
+      marginTop: 1,
+      flexShrink: 0,
+    },
+    accountHighlightText: {
+      flex: 1,
+      minWidth: 0,
+      fontSize: theme.fonts.size.xs,
+      color: theme.colors.textSecondary,
+      lineHeight: 17,
+    },
+    guideGoogleSignInBtn: {
+      marginTop: 12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      backgroundColor: isDark ? '#ffffff' : '#f8fafc',
+      borderWidth: 1,
+      borderColor: isDark ? '#e2e8f0' : '#cbd5e1',
+      borderRadius: theme.radius.md,
+      paddingVertical: 10,
+      paddingHorizontal: 14,
+    },
+    guideGoogleSignInText: {
+      fontSize: theme.fonts.size.sm,
+      fontWeight: theme.fonts.weight.bold,
+      color: '#0f172a',
+    },
+    accountSwitchHint: {
+      width: '100%',
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingTop: 2,
+    },
+    accountSwitchHintText: {
+      fontSize: 11,
+      color: theme.colors.textMuted,
+      flexShrink: 1,
+    },
+    googleChoiceBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 10,
+      backgroundColor: isDark ? '#ffffff' : '#f8fafc',
+      borderWidth: 1,
+      borderColor: isDark ? '#e2e8f0' : '#cbd5e1',
+      borderRadius: theme.radius.md,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      shadowColor: '#0f172a',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: isDark ? 0.24 : 0.08,
+      shadowRadius: 4,
+      elevation: 3,
+    },
+    googleChoiceBtnText: {
+      fontSize: theme.fonts.size.md,
+      fontWeight: theme.fonts.weight.bold,
+      color: '#0f172a',
+      flexShrink: 1,
+    },
+    guestChoiceBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      borderRadius: theme.radius.md,
+      backgroundColor: theme.colors.success,
+      shadowColor: theme.colors.success,
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: isDark ? 0.35 : 0.2,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+    guestChoiceBtnText: {
+      fontSize: theme.fonts.size.md,
+      fontWeight: theme.fonts.weight.bold,
+      flexShrink: 1,
     },
   });

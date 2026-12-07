@@ -14,33 +14,33 @@ export interface DataSafetyRow {
 
 export const PRIVACY_POLICY_META = {
   appName: 'Goal Management',
-  badge: '100% Local-First Privacy',
+  badge: 'Local-First Privacy',
   title: 'Privacy Policy for Goal Management',
-  effectiveDate: 'December 6, 2026',
+  effectiveDate: 'December 7, 2026',
   packageName: 'com.sagormajomder.goalmanagement',
   developer: 'Sagor Majomder',
   contactEmail: 'sagormajomder@gmail.com',
   intro:
-    'Goal Management is built with a 100% local-first, privacy-first architecture. You can track your goals, flexible repeat habits, completion calendars, custom categories, and local reminders without creating an account or sharing personal information.',
+    'Goal Management is built with a local-first, privacy-first architecture. You can track your goals, flexible repeat habits, completion calendars, custom categories, and local reminders completely offline without signing in—or optionally sign in with Google to auto-sync a backup strictly inside your own private Google Drive App Data folder.',
   summaryCallout:
-    'Goal Management does not collect, transmit, sell, or share any personal data with the developer or third parties.',
+    'Goal Management does not collect, transmit, sell, or share any personal data with the developer or third-party advertisers. Optional Google Drive sync communicates directly between your device and your own Google Drive.',
 };
 
 export const DATA_SAFETY_OVERVIEW: DataSafetyRow[] = [
   {
     practice: 'Data collected by developer',
     status: 'None',
-    details: 'All goals, logs, categories, and preferences stay solely on your device.',
+    details: 'The developer operates no servers. All goals, logs, categories, and preferences stay on your device (and optionally your own private Google Drive App Data folder).',
   },
   {
     practice: 'Data shared with third parties',
     status: 'None',
-    details: 'No advertising, analytics, or third-party cloud storage SDKs are integrated.',
+    details: 'No advertising, analytics, or tracking SDKs. Optional Google Sign-In only uses the drive.appdata scope to back up to your own Drive.',
   },
   {
     practice: 'Offline functionality',
     status: '100% Offline',
-    details: 'Tracking, analytics, reminders, and JSON backups work without internet access.',
+    details: 'Tracking, analytics, reminders, and JSON backups work without internet access or an account.',
   },
 ];
 
@@ -71,7 +71,7 @@ export const PRIVACY_POLICY_SECTIONS: PrivacyPolicySection[] = [
       },
     ],
     outro:
-      'Goal Management does not require sign-up or login, contains no ads, includes no analytics or crash-tracking SDKs, and does not upload your data to external servers.',
+      'Google Sign-In is completely optional. Goal Management contains no ads, includes no analytics or crash-tracking SDKs, and never sends your data to developer-owned servers. If you enable optional Google Drive Auto-Sync, your goals, categories, streak records, and weekend preferences are backed up directly to your own private Google Drive App Data folder (theme preferences remain local to each device).',
   },
   {
     id: 'permissions',
@@ -111,6 +111,10 @@ export const PRIVACY_POLICY_SECTIONS: PrivacyPolicySection[] = [
         text: 'Clear app storage in device settings or uninstall Goal Management to permanently erase all local data and cancel scheduled reminders.',
       },
       {
+        label: 'Google Drive App Data Deletion',
+        text: 'If you enabled optional Google Drive Auto-Sync, you can permanently delete your cloud backup from inside Settings ("Delete Backup"), which also signs out and disconnects your Google account, or remove access via Google Drive Settings ("Manage Apps") at any time without affecting your local goals.',
+      },
+      {
         label: 'User-initiated JSON backup & restore',
         text: 'You can export a local .json backup to a device folder you select, share it via your device’s system share sheet, or restore from a .json file or pasted JSON text using Merge with Existing Data or Replace All Data. Backups never touch developer servers; if you choose to share a backup with another app (such as Gmail, Google Drive, WhatsApp, or Telegram), that destination app’s privacy policy governs the shared file.',
       },
@@ -118,9 +122,9 @@ export const PRIVACY_POLICY_SECTIONS: PrivacyPolicySection[] = [
   },
   {
     id: 'third-party',
-    title: '4. Third-Party Services & Children’s Privacy',
+    title: '4. Optional Google Drive Sync & Children’s Privacy',
     intro:
-      'Goal Management does not integrate third-party advertising networks, social sign-in providers, or analytics trackers, and does not knowingly or unknowingly collect personal information from anyone, including children under 13 (or the applicable age of digital consent in your jurisdiction).',
+      'Goal Management does not integrate third-party advertising networks or analytics trackers. If you choose to use optional Google Sign-In, the app requests only basic profile display info (name, email, avatar) and the restricted Google Drive App Data scope (drive.appdata), which grants access exclusively to this app’s hidden folder in your own Google Drive—never to your personal Drive files. Google’s use of authentication and Drive infrastructure is governed by Google’s Privacy Policy. Goal Management does not knowingly collect personal information from children under 13 (or the applicable age of digital consent in your jurisdiction).',
   },
   {
     id: 'changes',
