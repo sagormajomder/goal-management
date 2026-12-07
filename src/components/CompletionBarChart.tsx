@@ -187,7 +187,9 @@ export const CompletionBarChart: React.FC<CompletionBarChartProps> = ({
         <View style={styles.titleCol}>
           <Text style={styles.cardTitle}>Completion Trend</Text>
           <Text style={styles.cardSubtitle}>
-            Total completions per {period}
+            {effectiveMetric === 'rate'
+              ? `Scheduled adherence % per ${period}`
+              : `Completed days per ${period}`}
           </Text>
         </View>
 
@@ -539,12 +541,12 @@ export const CompletionBarChart: React.FC<CompletionBarChartProps> = ({
           <Text style={styles.inspectorBody}>
             Completed{' '}
             <Text style={styles.inspectorStrong}>
-              {selectedBar.completionCount}
+              {selectedBar.uniqueDaysCompleted}
             </Text>{' '}
-            {selectedBar.completionCount === 1 ? 'time' : 'times'}
-            {selectedBar.uniqueDaysCompleted !== selectedBar.completionCount &&
-              selectedBar.uniqueDaysCompleted > 0 &&
-              ` (${selectedBar.uniqueDaysCompleted} active days)`}
+            {selectedBar.uniqueDaysCompleted === 1 ? 'day' : 'days'}
+            {selectedBar.completionCount !== selectedBar.uniqueDaysCompleted &&
+              selectedBar.completionCount > 0 &&
+              ` (${selectedBar.completionCount} logs)`}
             {repeatConfig && selectedBar.scheduledCount > 0
               ? ` • ${selectedBar.completedScheduledCount}/${selectedBar.scheduledCount} scheduled (${selectedBar.adherencePercent ?? 0}%)`
               : ''}

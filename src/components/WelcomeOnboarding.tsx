@@ -421,11 +421,13 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
                   },
                 ]}
               >
-                <Image
-                  source={item.image}
-                  style={styles.heroImage}
-                  resizeMode="cover"
-                />
+                {item.image && (
+                  <Image
+                    source={item.image}
+                    style={styles.heroImage}
+                    resizeMode="cover"
+                  />
+                )}
               </View>
             )}
           </View>

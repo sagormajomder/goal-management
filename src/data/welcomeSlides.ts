@@ -69,7 +69,7 @@ export interface WelcomeSlide {
   title: string;
   subtitle: string;
   accentKey: WelcomeAccentKey;
-  image: ImageSourcePropType;
+  image?: ImageSourcePropType;
   isAccountSlide?: boolean;
   features: WelcomeFeatureItem[];
   accountOptions?: WelcomeAccountOption[];
@@ -146,29 +146,29 @@ export const WELCOME_SLIDES: WelcomeSlide[] = [
     badge: 'INSIGHTS',
     title: 'Track Every Milestone & Trend',
     subtitle:
-      'Follow real-time progress rings on your Dashboard and open any goal for deep historical calendars and logs.',
+      'Follow live Dashboard rings and open any goal for Completion Trend charts, Visual Insights, and monthly calendars.',
     accentKey: 'emerald',
     image: require('../../assets/images/welcome/welcome-analytics.jpg'),
     features: [
       {
-        icon: 'pie-chart-outline',
-        title: 'Live Completion Ring',
+        icon: 'bar-chart-outline',
+        title: 'Completion Trend & Visual Insights',
         description:
-          'Watch your completion percentage, total goals, done count, and pending stats update live.',
+          'Explore Week, Month, Quarter & Year bar charts, single-goal activity Heatmaps, Weekday rhythm, and 6-month Pace curves.',
         accentKey: 'cyan',
       },
       {
         icon: 'calendar-outline',
         title: 'Interactive Monthly Calendar',
         description:
-          'Tap any day on a goal’s calendar to inspect timestamps, mark missed past days complete, or skip rest days.',
+          'Tap any day on a goal’s calendar to inspect timestamps, backfill missed past days, or skip rest days without breaking streaks.',
         accentKey: 'emerald',
       },
       {
         icon: 'stats-chart-outline',
         title: 'Streaks, Adherence & Logs',
         description:
-          'Track per-goal streak, adherence %, and 7 / 30 / 365-day All, Weekly, or Monthly collapsible logs.',
+          'Track live Dashboard rings, per-goal streak, adherence %, and collapsible All, Weekly, or Monthly history logs.',
         accentKey: 'indigo',
       },
     ],
@@ -198,9 +198,9 @@ export const WELCOME_SLIDES: WelcomeSlide[] = [
       },
       {
         icon: 'navigate-outline',
-        title: 'Direct Reminder Deep-Link',
+        title: 'Direct Deep-Link & Battery Guidance',
         description:
-          'Tap any reminder notification to jump straight into that goal’s details screen.',
+          'Tap any notification to open its goal directly, with Android Unrestricted Battery guidance for punctual alerts.',
         accentKey: 'emerald',
       },
     ],
@@ -260,7 +260,6 @@ export const WELCOME_SLIDES: WelcomeSlide[] = [
     subtitle:
       'Pick Google Drive cloud backup across devices or stay 100% offline as a Guest—switch anytime in Settings.',
     accentKey: 'cyan',
-    image: require('../../assets/images/brand-icon.png'),
     isAccountSlide: true,
     features: [],
     accountOptions: [

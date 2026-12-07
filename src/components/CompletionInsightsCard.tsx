@@ -81,6 +81,17 @@ export const CompletionInsightsCard: React.FC<CompletionInsightsCardProps> = ({
     [completedDates, heatmapWeeks, repeatConfig, skippedDates],
   );
 
+  const heatmapMissedDays = useMemo(() => {
+    if (!repeatConfig) return 0;
+    let missed = 0;
+    for (const col of heatmap.columns) {
+      for (const cell of col.cells) {
+        if (cell.status === 'missed') missed += 1;
+      }
+    }
+    return missed;
+  }, [heatmap.columns, repeatConfig]);
+
   const weekdaySummary = useMemo(
     () =>
       buildWeekdayRhythm({
@@ -132,9 +143,7 @@ export const CompletionInsightsCard: React.FC<CompletionInsightsCardProps> = ({
 
   const getCellFill = (cell: HeatmapCell): string => {
     if (cell.status === 'completed') {
-      if (cell.count >= 3) return theme.colors.successGlow;
-      if (cell.count === 2) return isDark ? '#10b981' : '#059669';
-      return isDark ? 'rgba(52, 211, 153, 0.72)' : 'rgba(5, 150, 105, 0.72)';
+      return theme.colors.successGlow;
     }
     if (cell.status === 'missed') {
       return isDark ? 'rgba(245, 158, 11, 0.28)' : 'rgba(180, 83, 9, 0.22)';
@@ -150,7 +159,9 @@ export const CompletionInsightsCard: React.FC<CompletionInsightsCardProps> = ({
 
   const describeCellStatus = (cell: HeatmapCell): string => {
     if (cell.count > 0) {
-      return `Completed ${cell.count} ${cell.count === 1 ? 'time' : 'times'}`;
+      return cell.count > 1
+        ? `Completed (${cell.count} logs)`
+        : 'Completed on this day';
     }
     switch (cell.status) {
       case 'skipped':
@@ -160,7 +171,7 @@ export const CompletionInsightsCard: React.FC<CompletionInsightsCardProps> = ({
       case 'scheduled':
         return 'Upcoming scheduled day';
       default:
-        return cell.isFuture ? 'Upcoming date' : 'No completions';
+        return cell.isFuture ? 'Upcoming date' : 'Not completed';
     }
   };
 
@@ -205,11 +216,18 @@ export const CompletionInsightsCard: React.FC<CompletionInsightsCardProps> = ({
             <View style={styles.heatmapMetaRow}>
               <Text style={styles.metaText}>
                 <Text style={styles.metaHighlight}>{heatmap.activeDays}</Text>{' '}
-                active {heatmap.activeDays === 1 ? 'day' : 'days'} •{' '}
-                <Text style={styles.metaHighlight}>
-                  {heatmap.totalCompletions}
-                </Text>{' '}
-                total
+                {heatmap.activeDays === 1 ? 'day' : 'days'} completed
+                {repeatConfig ? (
+                  <>
+                    {' • '}
+                    <Text style={styles.metaHighlight}>
+                      {heatmapMissedDays}
+                    </Text>{' '}
+                    missed
+                  </>
+                ) : (
+                  ` • Last ${heatmapWeeks === 26 ? '6 months' : '1 year'}`
+                )}
               </Text>
               <View style={styles.rangeSwitch}>
                 {([26, 52] as const).map((weeks) => {
@@ -350,32 +368,68 @@ export const CompletionInsightsCard: React.FC<CompletionInsightsCardProps> = ({
               </View>
             ) : (
               <View style={styles.legendRow}>
-                <Text style={styles.legendHint}>Tap any day square</Text>
+                <Text style={styles.legendHint}>Tap any day</Text>
                 <View style={styles.legendScale}>
-                  <Text style={styles.legendScaleText}>Less</Text>
-                  <View
-                    style={[
-                      styles.legendSquare,
-                      { backgroundColor: theme.colors.surfaceSubtle },
-                    ]}
-                  />
-                  <View
-                    style={[
-                      styles.legendSquare,
-                      {
-                        backgroundColor: isDark
-                          ? 'rgba(52, 211, 153, 0.55)'
-                          : 'rgba(5, 150, 105, 0.55)',
-                      },
-                    ]}
-                  />
-                  <View
-                    style={[
-                      styles.legendSquare,
-                      { backgroundColor: theme.colors.successGlow },
-                    ]}
-                  />
-                  <Text style={styles.legendScaleText}>More</Text>
+                  <View style={styles.legendItem}>
+                    <View
+                      style={[
+                        styles.legendSquare,
+                        { backgroundColor: theme.colors.successGlow },
+                      ]}
+                    />
+                    <Text style={styles.legendScaleText}>Done</Text>
+                  </View>
+                  {repeatConfig ? (
+                    <>
+                      <View style={styles.legendItem}>
+                        <View
+                          style={[
+                            styles.legendSquare,
+                            {
+                              backgroundColor: isDark
+                                ? 'rgba(245, 158, 11, 0.28)'
+                                : 'rgba(180, 83, 9, 0.22)',
+                            },
+                          ]}
+                        />
+                        <Text style={styles.legendScaleText}>Missed</Text>
+                      </View>
+                      <View style={styles.legendItem}>
+                        <View
+                          style={[
+                            styles.legendSquare,
+                            {
+                              backgroundColor: isDark ? '#334155' : '#cbd5e1',
+                            },
+                          ]}
+                        />
+                        <Text style={styles.legendScaleText}>Skip</Text>
+                      </View>
+                      <View style={styles.legendItem}>
+                        <View
+                          style={[
+                            styles.legendSquare,
+                            {
+                              backgroundColor: isDark
+                                ? 'rgba(34, 211, 238, 0.16)'
+                                : 'rgba(2, 132, 199, 0.14)',
+                            },
+                          ]}
+                        />
+                        <Text style={styles.legendScaleText}>Next</Text>
+                      </View>
+                    </>
+                  ) : (
+                    <View style={styles.legendItem}>
+                      <View
+                        style={[
+                          styles.legendSquare,
+                          { backgroundColor: theme.colors.surfaceSubtle },
+                        ]}
+                      />
+                      <Text style={styles.legendScaleText}>Empty</Text>
+                    </View>
+                  )}
                 </View>
               </View>
             )}
@@ -564,8 +618,8 @@ export const CompletionInsightsCard: React.FC<CompletionInsightsCardProps> = ({
                       </Text>
                       <Text style={styles.inspectorSub}>
                         {repeatConfig && d.scheduledCount > 0
-                          ? `${d.completedScheduledCount}/${d.scheduledCount} scheduled days completed (${d.adherencePercent ?? 0}%) • ${d.completionCount} total logs`
-                          : `${d.completionCount} total completions recorded on ${d.shortLabel}`}
+                          ? `${d.completedScheduledCount}/${d.scheduledCount} scheduled days completed (${d.adherencePercent ?? 0}%)${d.completionCount !== d.completedScheduledCount ? ` • ${d.completionCount} total` : ''}`
+                          : `${d.completionCount} ${d.completionCount === 1 ? 'day' : 'days'} completed on ${d.shortLabel}`}
                       </Text>
                     </>
                   );
@@ -997,6 +1051,8 @@ const createStyles = (theme: AppTheme, isDark: boolean) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      gap: 8,
       marginTop: 10,
     },
     legendHint: {
@@ -1004,6 +1060,12 @@ const createStyles = (theme: AppTheme, isDark: boolean) =>
       color: theme.colors.textMuted,
     },
     legendScale: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 10,
+    },
+    legendItem: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,

@@ -58,7 +58,7 @@
 
           <div class="doc-meta">
             <span><strong>Effective Date:</strong> December 7, 2026</span>
-            <span><strong>Version:</strong> 2.1.1</span>
+            <span><strong>Version:</strong> 2.1.2</span>
             <span><strong>Package:</strong> <code>com.sagormajomder.goalmanagement</code></span>
             <span><strong>Developer:</strong> Sagor Majomder</span>
           </div>
@@ -119,7 +119,8 @@
           <ul>
             <li><strong>Notifications (<code>POST_NOTIFICATIONS</code>):</strong> Used strictly to deliver local goal and habit reminders you configure. Remote push notifications are disabled.</li>
             <li><strong>Exact Alarms (<code>SCHEDULE_EXACT_ALARM</code>):</strong> Optional Android 12+ permission ("Alarms &amp; reminders") used when granted by you so scheduled local reminders fire on time without OS battery delays.</li>
-            <li><strong>Wake Lock &amp; Boot/Update Receivers (<code>WAKE_LOCK</code>, <code>RECEIVE_BOOT_COMPLETED</code>):</strong> Used by the on-device notification scheduler to complete background reminder delivery reliably and restore your scheduled local reminders after your device restarts or the app updates.</li>
+            <li><strong>Wake Lock, Boot/Update Receivers &amp; Battery Status (<code>WAKE_LOCK</code>, <code>RECEIVE_BOOT_COMPLETED</code>):</strong> Used locally by the on-device notification scheduler to complete background reminder delivery reliably, check on-device battery optimization status for Settings guidance, and restore your scheduled local reminders after your device restarts or the app updates.</li>
+            <li><strong>Network State (<code>ACCESS_NETWORK_STATE</code>):</strong> Used solely to detect online/offline connectivity so optional Google Drive Auto-Sync can queue local edits offline and sync when reconnected. No network data is transmitted in offline Guest Mode.</li>
             <li><strong>No Broad Storage Permissions:</strong> Legacy broad external storage permissions (<code>READ_EXTERNAL_STORAGE</code> / <code>WRITE_EXTERNAL_STORAGE</code>) are explicitly disabled. Backup export and import use your operating system's native folder picker, file picker, and share sheet only when you initiate an action.</li>
           </ul>
           <p>You can revoke notification or exact alarm permissions anytime in your device settings without losing access to your goals, streaks, or completion history.</p>
@@ -149,7 +150,7 @@
   <footer class="site-footer">
     <div class="wrap footer-grid">
       <div class="footer-brand">
-        <strong>Goal Management</strong> • <span>Version 2.1.1</span>
+        <strong>Goal Management</strong> • <span>Version 2.1.2</span>
         <p>
           Package: <code>com.sagormajomder.goalmanagement</code><br>
           Built by Sagor Majomder • Contact: <a href="mailto:sagormajomder@gmail.com">sagormajomder@gmail.com</a>

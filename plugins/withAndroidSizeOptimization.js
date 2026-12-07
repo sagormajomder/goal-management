@@ -6,7 +6,15 @@ const {
 const GRADLE_SIZE_PROPERTIES = [
   { key: 'android.enableMinifyInReleaseBuilds', value: 'true' },
   { key: 'android.enableShrinkResourcesInReleaseBuilds', value: 'true' },
-  { key: 'android.enableProguardInReleaseBuilds', value: 'true' },
+  { key: 'android.enablePngCrunchInReleaseBuilds', value: 'true' },
+  { key: 'expo.gif.enabled', value: 'false' },
+  { key: 'expo.webp.enabled', value: 'false' },
+  { key: 'expo.webp.animated', value: 'false' },
+  {
+    key: 'android.packagingOptions.excludes',
+    value:
+      'META-INF/DEPENDENCIES,META-INF/LICENSE,META-INF/LICENSE.txt,META-INF/NOTICE,META-INF/NOTICE.txt',
+  },
 ];
 
 function upsertGradleProperty(properties, key, value) {
@@ -21,8 +29,9 @@ function upsertGradleProperty(properties, key, value) {
 }
 
 /**
- * Enables Android R8 code shrinking/minification and resource shrinking for release builds
- * to significantly reduce Play Store AAB/APK download size.
+ * Optimizes Android release builds (Play Store AAB & APK) by enabling R8 minification,
+ * resource shrinking, PNG crunching, English-only resource packaging, metadata stripping,
+ * and disabling unused Fresco GIF/WebP native decoders.
  */
 module.exports = function withAndroidSizeOptimization(config) {
   config = withGradleProperties(config, (modConfig) => {
@@ -39,6 +48,16 @@ module.exports = function withAndroidSizeOptimization(config) {
       contents = contents.replace(
         /(minifyEnabled\s+[^\r\n]+)/,
         `$1\n            shrinkResources (findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: "false").toBoolean()`,
+      );
+    }
+
+    if (
+      !contents.includes('resourceConfigurations') &&
+      !contents.includes('resConfigs')
+    ) {
+      contents = contents.replace(
+        /(defaultConfig\s*\{)/,
+        `$1\n        resourceConfigurations += ["en"]`,
       );
     }
 

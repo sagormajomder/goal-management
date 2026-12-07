@@ -1,7 +1,7 @@
 # Privacy Policy for Goal Management
 
 **Effective Date:** December 7, 2026  
-**Version:** 2.1.1  
+**Version:** 2.1.2  
 **Developer:** Sagor Majomder  
 **Application:** Goal Management (`com.sagormajomder.goalmanagement`)
 
@@ -41,7 +41,8 @@ Goal Management requests only the permissions strictly necessary to deliver core
 
 - **Notifications (`POST_NOTIFICATIONS` on Android 13+):** Used solely to display scheduled local goal and habit reminders configured by you. Remote push notifications are disabled.
 - **Exact Alarms (`SCHEDULE_EXACT_ALARM` on Android 12+):** Optional "Alarms & reminders" permission used when granted by you so scheduled local reminders fire on time without OS battery delays.
-- **Wake Lock & Boot/Update Receivers (`WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`):** Used by the local notification scheduler to complete background reminder delivery reliably and restore your scheduled on-device reminders after your phone restarts or the app updates.
+- **Wake Lock, Boot/Update Receivers & Battery Status (`WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`):** Used locally by the notification scheduler to complete background reminder delivery reliably, check on-device battery optimization status for Settings guidance, and restore your scheduled on-device reminders after your phone restarts or the app updates.
+- **Network State (`ACCESS_NETWORK_STATE`):** Used solely to detect online/offline connectivity so optional Google Drive Auto-Sync can queue local edits while offline and sync automatically when reconnected. No network data is transmitted in offline Guest Mode.
 - **No Broad Storage Permissions:** Legacy broad external storage permissions (`READ_EXTERNAL_STORAGE` and `WRITE_EXTERNAL_STORAGE`) are explicitly blocked. Backup export and import rely on your device's native folder picker, document picker, and system share sheet only when triggered by you.
 
 You can grant, deny, or revoke notification or exact alarm permissions at any time in your device's system settings. All other app features continue to work normally even if notifications are disabled.

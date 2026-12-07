@@ -26,7 +26,7 @@ export default function PrivacyPolicyScreen() {
   const { theme } = useTheme();
   const { showToast } = useNotification();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const appVersion = Constants.expoConfig?.version ?? '2.1.1';
+  const appVersion = Constants.expoConfig?.version ?? '2.1.2';
 
   const handleBack = () => {
     if (router.canGoBack()) {

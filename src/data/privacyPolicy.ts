@@ -86,8 +86,12 @@ export const PRIVACY_POLICY_SECTIONS: PrivacyPolicySection[] = [
         text: 'Optional Android 12+ permission ("Alarms & reminders") used when granted by you so scheduled local reminders fire on time without OS battery delays.',
       },
       {
-        label: 'Wake Lock & Boot/Update Receivers (WAKE_LOCK, RECEIVE_BOOT_COMPLETED)',
-        text: 'Used by the on-device notification scheduler to complete background reminder delivery reliably and restore scheduled local reminders after device restarts or app updates.',
+        label: 'Wake Lock, Boot/Update Receivers & Battery Status',
+        text: 'Used locally by the on-device notification scheduler to complete background reminder delivery reliably, check on-device battery optimization status in Settings, and restore scheduled reminders after device restarts or app updates.',
+      },
+      {
+        label: 'Network State (ACCESS_NETWORK_STATE)',
+        text: 'Used solely to detect when your device is online or offline so optional Google Drive Auto-Sync can queue edits offline and sync when reconnected. No network data is collected in offline Guest Mode.',
       },
       {
         label: 'No Broad Storage Permissions',

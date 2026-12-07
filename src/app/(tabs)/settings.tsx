@@ -70,7 +70,7 @@ export default function SettingsScreen() {
   const { theme, themePreference, setThemePreference, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
 
-  const appVersion = Constants.expoConfig?.version ?? '2.1.1';
+  const appVersion = Constants.expoConfig?.version ?? '2.1.2';
   const [modalVisible, setModalVisible] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const {
