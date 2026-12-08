@@ -5,6 +5,8 @@
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
+    "prod:android": "mkdir -p ~/eas-build-tmp && EAS_LOCAL_BUILD_WORKINGDIR=~/eas-build-tmp eas build --platform android --local",
+    "pre:android": "mkdir -p ~/eas-build-tmp && EAS_LOCAL_BUILD_WORKINGDIR=~/eas-build-tmp eas build --platform android --profile preview --local",
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint"

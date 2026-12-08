@@ -1,15 +1,20 @@
 {
   "cli": {
     "version": ">= 28.2.0",
-    "appVersionSource": "remote"
+    "appVersionSource": "local"
   },
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "credentialsSource": "local",
+      "android": {
+        "buildType": "apk"
+      }
     },
     "preview": {
       "distribution": "internal",
+      "credentialsSource": "local",
       "android": {
         "buildType": "apk"
       },
@@ -18,9 +23,12 @@
       }
     },
     "production": {
-      "autoIncrement": true,
+      "credentialsSource": "local",
       "env": {
         "ORG_GRADLE_PROJECT_reactNativeArchitectures": "armeabi-v7a,arm64-v8a"
+      },
+      "android": {
+        "buildType": "apk"
       }
     }
   },
