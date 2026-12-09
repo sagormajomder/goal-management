@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.sagormajomder.goalmanagement",
-      "versionCode": 1,
+      "versionCode": 11,
       "adaptiveIcon": {
         "backgroundColor": "#090d16",
         "foregroundImage": "./assets/images/adaptive-icon.png",
